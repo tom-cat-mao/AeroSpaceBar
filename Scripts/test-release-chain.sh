@@ -182,7 +182,7 @@ exit 1
 EOF
 chmod +x "$MOCK_BIN/sign_update"
 assert_fail "update-appcast fails when sign_update fails" \
-    env PATH="$MOCK_BIN:$PATH" SPARKLE_PRIVATE_KEY="dummykey" bash "$SCRIPT_DIR/update-appcast.sh" "1.1.1" "20" "$DUMMY_ZIP" "$TMP_ROOT/appcast.xml"
+    env PATH="$MOCK_BIN:$PATH" SIGN_UPDATE="$MOCK_BIN/sign_update" SPARKLE_PRIVATE_KEY="dummykey" bash "$SCRIPT_DIR/update-appcast.sh" "1.1.1" "20" "$DUMMY_ZIP" "$TMP_ROOT/appcast.xml"
 
 cat > "$MOCK_BIN/sign_update" << 'EOF'
 #!/bin/bash
@@ -192,7 +192,7 @@ chmod +x "$MOCK_BIN/sign_update"
 UPDATE_APPCAST="$TMP_ROOT/update-appcast.xml"
 cp "$PROJECT_ROOT/appcast.xml" "$UPDATE_APPCAST"
 assert_ok "update-appcast signs and updates an existing feed" \
-    env PATH="$MOCK_BIN:$PATH" SPARKLE_PRIVATE_KEY="dummykey" bash "$SCRIPT_DIR/update-appcast.sh" "1.1.1" "20" "$DUMMY_ZIP" "$UPDATE_APPCAST"
+    env PATH="$MOCK_BIN:$PATH" SIGN_UPDATE="$MOCK_BIN/sign_update" SPARKLE_PRIVATE_KEY="dummykey" bash "$SCRIPT_DIR/update-appcast.sh" "1.1.1" "20" "$DUMMY_ZIP" "$UPDATE_APPCAST"
 assert_ok "update-appcast removes its backup file" test ! -e "$UPDATE_APPCAST.backup"
 
 DRAFT_LINE=$(grep -n 'gh release create' "$SCRIPT_DIR/release.sh" | head -n 1 | cut -d: -f1)

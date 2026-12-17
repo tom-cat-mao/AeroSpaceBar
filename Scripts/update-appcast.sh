@@ -113,9 +113,13 @@ trap cleanup EXIT
 KEY_FILE=$(mktemp)
 printf '%s\n' "$SPARKLE_KEY" > "$KEY_FILE"
 
-# Find sign_update tool (check build artifacts first)
-SIGN_UPDATE=""
-if [ -f "$PROJECT_ROOT/build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update" ]; then
+# Find sign_update tool (explicit override, then build artifacts, then PATH)
+if [ -z "${SIGN_UPDATE:-}" ]; then
+    SIGN_UPDATE=""
+fi
+if [ -n "$SIGN_UPDATE" ] && [ -x "$SIGN_UPDATE" ]; then
+    :
+elif [ -f "$PROJECT_ROOT/build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update" ]; then
     SIGN_UPDATE="$PROJECT_ROOT/build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
 elif command -v sign_update >/dev/null 2>&1; then
     SIGN_UPDATE=$(command -v sign_update)
