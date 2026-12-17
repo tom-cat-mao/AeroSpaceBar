@@ -16,13 +16,13 @@ import XCTest
 /// - Wallpaper and menu bar visibility
 @MainActor
 final class SpacesViewModelTests: XCTestCase {
-    private var viewModel: SpacesViewModel?
+    var viewModel: SpacesViewModel?
     private var cancellables: Set<AnyCancellable>?
 
     // Mock gateways
-    private var mockSpacesGateway: MockSpacesGateway?
+    var mockSpacesGateway: MockSpacesGateway?
     private var mockSystemMenuBarGateway: MockSystemMenuBarGateway?
-    private var mockConfigurationGateway: MockConfigurationGateway?
+    var mockConfigurationGateway: MockConfigurationGateway?
     private var mockKeyboardShortcutsGateway: MockKeyboardShortcutsGateway?
 
     // Real use cases with mock gateways

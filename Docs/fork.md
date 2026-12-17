@@ -34,7 +34,7 @@ When resolving merge conflicts, keep the fork's values in:
 
 - **Feed URL (`SUFeedURL`)**: `https://raw.githubusercontent.com/tom-cat-mao/AeroSpaceBar/develop/appcast.xml`
 - **Initial `appcast.xml` state**: Because this fork has no published releases yet, `appcast.xml` is initialized as a valid empty `<channel>` so Sparkle never points to non-existent fork assets or upstream releases.
-- **Public Key (`SUPublicEDKey`)**: Must be generated with Sparkle's `generate_keys` tool and set in `AeroSpaceBar/Info.plist` by the coordinator/maintainer before publishing a Sparkle-enabled release. Never fabricate keys or signatures.
+- **Public Key (`SUPublicEDKey`)**: A dedicated key pair has been generated with Sparkle's `generate_keys` tool. The public key is stored in `AeroSpaceBar/Info.plist`; never fabricate keys or signatures.
 - **Private Key Storage**:
   - **Local**: macOS Keychain item labeled `Private key for signing Sparkle updates` (or service `sparkle-private-key`), or `SPARKLE_PRIVATE_KEY` env var.
   - **GitHub Actions**: `SPARKLE_PRIVATE_KEY` repository secret.

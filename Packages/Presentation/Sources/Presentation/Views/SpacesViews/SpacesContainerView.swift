@@ -82,9 +82,8 @@ struct SpacesContainerView: View {
 
     // MARK: - Helper Methods
 
-    /// Returns the geometric properties to use for spacing calculations.
-    /// Uses global configuration when in .allSpaces mode, or the focused space's configuration in .perSpace mode.
-    private var spacingGeometricProperties: GeometricProperties {
+    /// Uses global configuration in all-spaces mode, or the visible/focused space's configuration in per-space mode.
+    var spacingGeometricProperties: GeometricProperties {
         switch themeMode {
         case .preset: themePresetGeometricProperties
 
@@ -94,7 +93,8 @@ struct SpacesContainerView: View {
             case .allSpaces: globalGeometricProperties
 
             case .perSpace:
-                spaces.first(where: \.isFocused)?.geometricProperties ?? ConfigurationDefaults
+                spaces.first(where: \.isVisible)?.geometricProperties ??
+                    spaces.first(where: \.isFocused)?.geometricProperties ?? ConfigurationDefaults
                     .spaceGeometricProperties
             }
         }
