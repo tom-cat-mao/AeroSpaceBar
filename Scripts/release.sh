@@ -158,11 +158,15 @@ else
         # Pull latest changes
         echo -e "${BLUE}Pulling latest changes from homebrew-tap repo...${NC}"
         cd "$HOMEBREW_TAP_PATH"
-        if git pull origin main; then
-            echo -e "${GREEN}✓ Homebrew-tap repo updated${NC}"
+        if git rev-parse --verify HEAD >/dev/null 2>&1 && git ls-remote --exit-code --heads origin main >/dev/null 2>&1; then
+            if git pull origin main; then
+                echo -e "${GREEN}✓ Homebrew-tap repo updated${NC}"
+            else
+                echo -e "${RED}✗ Failed to pull latest changes from homebrew-tap${NC}" >&2
+                exit 1
+            fi
         else
-            echo -e "${RED}✗ Failed to pull latest changes from homebrew-tap${NC}" >&2
-            exit 1
+            echo -e "${YELLOW}Homebrew-tap has no main history yet; the first cask commit will initialize it.${NC}"
         fi
         cd "$PROJECT_ROOT"
     fi
@@ -456,6 +460,7 @@ elif [ -d "$HOMEBREW_TAP_PATH" ]; then
     fi
 
     cd "$HOMEBREW_TAP_PATH"
+    git checkout -B main
     git add Casks/aerospacebar.rb
     if git diff --staged --quiet; then
         echo -e "${YELLOW}⚠ No changes to commit in cask formula${NC}"
