@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Consolidated from multi-repo to single-repo architecture
 - Disabled licensing/paywall - all features now freely available
 - Updated Sparkle feed URL and release workflow for single-repo setup
+- Migrated active distribution, Sparkle feed (`develop/appcast.xml`), release scripts, and workflows to `tom-cat-mao/AeroSpaceBar`
+- Reset `appcast.xml` to an empty fork channel until the first fork release is published
+- Added `--ad-hoc`, `--skip-appcast`, and `--skip-cask` release modes with explicit secret/tap validation, plus `Docs/fork.md`
 
 ### Fixed
 

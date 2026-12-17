@@ -15,6 +15,35 @@ NC='\033[0m' # No Color
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
+AD_HOC=false
+SKIP_CASK=false
+HOMEBREW_TAP_REPO="tom-cat-mao/homebrew-tap"
+HOMEBREW_TAP_PATH="${HOMEBREW_TAP_PATH:-$PROJECT_ROOT/../homebrew-tap}"
+if [[ "$HOMEBREW_TAP_PATH" != /* ]]; then
+    HOMEBREW_TAP_PATH="$PROJECT_ROOT/$HOMEBREW_TAP_PATH"
+fi
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --ad-hoc)
+            AD_HOC=true
+            shift
+            ;;
+        --skip-cask)
+            SKIP_CASK=true
+            shift
+            ;;
+        -h|--help)
+            echo "Usage: $(basename "$0") [--ad-hoc] [--skip-cask]"
+            exit 0
+            ;;
+        *)
+            echo -e "${RED}Error: Unknown option: $1${NC}" >&2
+            exit 1
+            ;;
+    esac
+done
+
 # Check counters
 CHECKS_PASSED=0
 CHECKS_FAILED=0
@@ -52,12 +81,12 @@ else
     check_warn "Working directory has uncommitted changes ($CHANGES files)"
 fi
 
-# Check if we're on main branch
+# Check if we're on develop branch
 CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
-if [ "$CURRENT_BRANCH" = "main" ]; then
-    check_pass "On main branch"
+if [ "$CURRENT_BRANCH" = "develop" ]; then
+    check_pass "On develop branch"
 else
-    check_warn "Not on main branch (current: $CURRENT_BRANCH)"
+    check_warn "Not on develop branch (current: $CURRENT_BRANCH)"
 fi
 
 echo ""
@@ -126,14 +155,20 @@ echo ""
 # Check 4: Code signing
 echo -e "${BLUE}4. Checking code signing configuration...${NC}"
 
-# Check for Developer ID Application certificate
-if security find-identity -v -p codesigning | grep -q "Apple Development"; then
-    CERT_NAME=$(security find-identity -v -p codesigning | grep "Apple Development" | head -n 1 | sed 's/.*"\(.*\)"/\1/')
+if [ "$AD_HOC" = true ]; then
+    check_pass "Ad-hoc signing mode enabled (Developer ID certificate not required)"
+elif security find-identity -v -p codesigning | grep -q "Developer ID Application"; then
+    CERT_NAME=$(security find-identity -v -p codesigning | grep "Developer ID Application" | head -n 1 | sed 's/.*"\(.*\)"/\1/')
     check_pass "Developer ID Application certificate found"
     echo -e "   ${BLUE}→${NC} $CERT_NAME"
+elif security find-identity -v -p codesigning | grep -q "Apple Development"; then
+    CERT_NAME=$(security find-identity -v -p codesigning | grep "Apple Development" | head -n 1 | sed 's/.*"\(.*\)"/\1/')
+    check_warn "Only Apple Development certificate found (not Developer ID Application)"
+    echo -e "   ${BLUE}→${NC} $CERT_NAME"
+    echo -e "   ${YELLOW}→${NC} Notarization requires Developer ID Application; use --ad-hoc for unsigned self-builds"
 else
-    check_warn "Developer ID Application certificate not found"
-    echo -e "   ${YELLOW}→${NC} Needed for notarization"
+    check_warn "No Developer ID Application or Apple Development certificate found"
+    echo -e "   ${YELLOW}→${NC} Use --ad-hoc for unsigned self-builds, or import Developer ID Application certificate"
 fi
 
 # Check for installer certificate (for DMG signing)
@@ -153,8 +188,12 @@ if [ -f "$INFO_PLIST" ]; then
     # Check SUFeedURL
     if /usr/libexec/PlistBuddy -c "Print SUFeedURL" "$INFO_PLIST" >/dev/null 2>&1; then
         FEED_URL=$(/usr/libexec/PlistBuddy -c "Print SUFeedURL" "$INFO_PLIST")
-        check_pass "SUFeedURL configured"
-        echo -e "   ${BLUE}→${NC} $FEED_URL"
+        if [[ "$FEED_URL" == *"rdrkr"* ]]; then
+            check_fail "SUFeedURL still points to upstream rdrkr: $FEED_URL"
+        else
+            check_pass "SUFeedURL configured"
+            echo -e "   ${BLUE}→${NC} $FEED_URL"
+        fi
     else
         check_fail "SUFeedURL not found in Info.plist"
     fi
@@ -216,6 +255,24 @@ fi
 if [ "$GITHUB_TOKEN_FOUND" = false ]; then
     check_warn "GitHub token not found - may be needed for automated releases"
     echo -e "   ${YELLOW}→${NC} Store in keychain: security add-generic-password -s 'AeroSpaceBar-github-token' -a 'github' -w '<your-token>'"
+fi
+
+echo ""
+
+# Check 7: Homebrew tap availability
+echo -e "${BLUE}7. Checking Homebrew tap configuration ($HOMEBREW_TAP_REPO)...${NC}"
+if [ "$SKIP_CASK" = true ]; then
+    check_warn "Homebrew tap check skipped (--skip-cask)"
+elif [ -d "$HOMEBREW_TAP_PATH" ] && [ -f "$HOMEBREW_TAP_PATH/Casks/aerospacebar.rb" ]; then
+    check_pass "Local homebrew-tap and Casks/aerospacebar.rb found at $HOMEBREW_TAP_PATH"
+elif [ -d "$HOMEBREW_TAP_PATH" ]; then
+    check_warn "Local homebrew-tap found at $HOMEBREW_TAP_PATH, but Casks/aerospacebar.rb is missing"
+elif command -v gh >/dev/null 2>&1 && gh repo view "$HOMEBREW_TAP_REPO" >/dev/null 2>&1; then
+    check_pass "Remote $HOMEBREW_TAP_REPO repository exists on GitHub"
+else
+    check_warn "Homebrew tap $HOMEBREW_TAP_REPO does not exist or is not accessible"
+    echo -e "   ${YELLOW}→${NC} Prerequisite: create https://github.com/$HOMEBREW_TAP_REPO with Casks/aerospacebar.rb before enabling brew install"
+    echo -e "   ${YELLOW}→${NC} Pass --skip-cask to release.sh when releasing without a tap"
 fi
 
 echo ""

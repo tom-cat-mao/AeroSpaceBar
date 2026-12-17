@@ -11,10 +11,10 @@
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-15.0+-gold.svg)](https://www.apple.com/macos/)
-![Downloads](https://img.shields.io/github/downloads/rdrkr/AeroSpaceBar/total)
+![Downloads](https://img.shields.io/github/downloads/tom-cat-mao/AeroSpaceBar/total)
 [![Swift](https://img.shields.io/badge/Swift-6.2+-purple.svg)](https://swift.org)
 [![Architecture](https://img.shields.io/badge/Architecture-MVVM%20Clean%20Architecture-red.svg)](https://github.com/kudoleh/iOS-Clean-Architecture-MVVM)
-[![Release](https://github.com/rdrkr/AeroSpaceBar/actions/workflows/release.yaml/badge.svg)](https://github.com/rdrkr/AeroSpaceBar/actions/workflows/release.yaml)
+[![Release](https://github.com/tom-cat-mao/AeroSpaceBar/actions/workflows/release.yaml/badge.svg)](https://github.com/tom-cat-mao/AeroSpaceBar/actions/workflows/release.yaml)
 
 **A modern macOS menu bar application for managing AeroSpace window manager spaces and windows with a beautiful
 SwiftUI interface**
@@ -68,7 +68,7 @@ the menu bar.
 > and they either approve them or not. In reality, notarization is about
 > building binaries the way Apple likes it.
 >
-> The [Homebrew installation script](https://github.com/rdrkr/homebrew-tap/blob/main/Casks/aerospacebar.rb) is configured to
+> The [Homebrew installation script](https://github.com/tom-cat-mao/homebrew-tap/blob/main/Casks/aerospacebar.rb) is configured to
 > automatically delete the `com.apple.quarantine` attribute, that's why when installed via Homebrew the app should work out of
 > the box, without any warnings that "Apple cannot check AeroSpaceBar for malicious software".
 >
@@ -78,29 +78,35 @@ the menu bar.
 > - Or go to System Settings → Privacy & Security → click "Allow Anyway" for AeroSpaceBar
 > - Or run: `xattr -dr com.apple.quarantine "/Applications/AeroSpaceBar.app"`
 
-### Option 1: Homebrew (Recommended)
+### Option 1: Homebrew (Pending Tap Setup)
+
+> [!NOTE]
+> The `tom-cat-mao/homebrew-tap` repository is **not yet created** on GitHub. Until the tap repository and
+> `Casks/aerospacebar.rb` are published (see [Docs/fork.md](Docs/fork.md)), use **Option 2** or **Option 3** below.
+
+Once `tom-cat-mao/homebrew-tap` is published:
 
 ```bash
-brew tap rdrkr/tap
+brew tap tom-cat-mao/tap
 brew install --cask aerospacebar
 ```
 
 Or in one command:
 
 ```bash
-brew install --cask rdrkr/tap/aerospacebar
+brew install --cask tom-cat-mao/tap/aerospacebar
 ```
 
 ### Option 2: Download Release
 
-1. Visit the [Releases page](https://github.com/rdrkr/AeroSpaceBar/releases/latest)
+1. Visit the [Releases page](https://github.com/tom-cat-mao/AeroSpaceBar/releases/latest)
 2. Download the latest `.zip` file
 3. Extract and drag `AeroSpaceBar.app` to your Applications folder
 
 ### Option 3: Build from Source
 
 ```bash
-git clone https://github.com/rdrkr/AeroSpaceBar.git
+git clone https://github.com/tom-cat-mao/AeroSpaceBar.git
 cd AeroSpaceBar
 ./Scripts/build.sh
 ```
@@ -182,7 +188,7 @@ notified when a new version is available.
 
 ### Manual Update
 
-Download the latest release from the [Releases page](https://github.com/rdrkr/AeroSpaceBar/releases/latest) and
+Download the latest release from the [Releases page](https://github.com/tom-cat-mao/AeroSpaceBar/releases/latest) and
 replace the existing app in your Applications folder.
 
 ## 🗑️ Uninstallation
@@ -320,12 +326,13 @@ fails the app build. Re-test before running `swift package update` on it.
 
 ### Releasing
 
-Releases are automated via `./Scripts/release.sh` or GitHub Actions.
+Releases are automated via `./Scripts/release.sh` or GitHub Actions (see [Docs/fork.md](Docs/fork.md) for fork
+signing modes, ad-hoc releases, and Homebrew tap prerequisites).
 
 The app checks for updates via Sparkle at:
 
 ```
-https://raw.githubusercontent.com/rdrkr/AeroSpaceBar/main/appcast.xml
+https://raw.githubusercontent.com/tom-cat-mao/AeroSpaceBar/develop/appcast.xml
 ```
 
 #### Sparkle Update Signing
@@ -434,10 +441,10 @@ We welcome contributions! Here's how:
 
 ## 💬 Community & Support
 
-- 📖 **Documentation**: Check this README and [Wiki](https://github.com/rdrkr/AeroSpaceBar/wiki)
-- 💬 **Discussions**: Ask questions and share ideas in [GitHub Discussions](https://github.com/rdrkr/AeroSpaceBar/discussions)
-- 🐛 **Bug Reports**: Report issues on [GitHub Issues](https://github.com/rdrkr/AeroSpaceBar/issues)
-- 💡 **Feature Requests**: Suggest new features in [GitHub Issues](https://github.com/rdrkr/AeroSpaceBar/issues/new)
+- 📖 **Documentation**: Check this README, [Docs/fork.md](Docs/fork.md), and [Wiki](https://github.com/tom-cat-mao/AeroSpaceBar/wiki)
+- 💬 **Discussions**: Ask questions and share ideas in [GitHub Discussions](https://github.com/tom-cat-mao/AeroSpaceBar/discussions)
+- 🐛 **Bug Reports**: Report issues on [GitHub Issues](https://github.com/tom-cat-mao/AeroSpaceBar/issues)
+- 💡 **Feature Requests**: Suggest new features in [GitHub Issues](https://github.com/tom-cat-mao/AeroSpaceBar/issues/new)
 - ⭐ **Star the Project**: Show your support!
 
 ### Community Guidelines
@@ -460,8 +467,8 @@ We welcome contributions! Here's how:
 
 <div align="center">
 
-**Made with ❤️ by [Ronen Druker](https://github.com/rdrkr)**
+**Made with ❤️ by [Ronen Druker](https://github.com/rdrkr)** · Fork maintained by [tom-cat-mao](https://github.com/tom-cat-mao/AeroSpaceBar)
 
-[⭐ Star this repo](https://github.com/rdrkr/AeroSpaceBar/stargazers) | [🐛 Report a bug](https://github.com/rdrkr/AeroSpaceBar/issues) | [💡 Request a feature](https://github.com/rdrkr/AeroSpaceBar/issues/new) | [💬 Discussions](https://github.com/rdrkr/AeroSpaceBar/discussions)
+[⭐ Star this repo](https://github.com/tom-cat-mao/AeroSpaceBar/stargazers) | [🐛 Report a bug](https://github.com/tom-cat-mao/AeroSpaceBar/issues) | [💡 Request a feature](https://github.com/tom-cat-mao/AeroSpaceBar/issues/new) | [💬 Discussions](https://github.com/tom-cat-mao/AeroSpaceBar/discussions)
 
 </div>

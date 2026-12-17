@@ -18,6 +18,7 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # Default values
 APP_PATH=""
 SIGNING_IDENTITY=""
+AD_HOC=false
 
 # Usage information
 usage() {
@@ -31,11 +32,13 @@ Arguments:
 
 Options:
     -i, --identity <name>   Signing identity (default: auto-detect Developer ID Application)
+    --ad-hoc                Sign with ad-hoc identity (-) instead of a Developer ID certificate
     -h, --help              Show this help message
 
 Examples:
     $(basename "$0") build/Release/AeroSpaceBar.app
     $(basename "$0") -i "Developer ID Application: Your Name" build/Release/AeroSpaceBar.app
+    $(basename "$0") --ad-hoc build/Release/AeroSpaceBar.app
 EOF
 }
 
@@ -44,7 +47,15 @@ while [[ $# -gt 0 ]]; do
     case $1 in
         -i|--identity)
             SIGNING_IDENTITY="$2"
+            if [ "$SIGNING_IDENTITY" = "-" ]; then
+                AD_HOC=true
+            fi
             shift 2
+            ;;
+        --ad-hoc)
+            AD_HOC=true
+            SIGNING_IDENTITY="-"
+            shift
             ;;
         -h|--help)
             usage
@@ -120,13 +131,15 @@ fi
 # Sign frameworks and bundles first (depth-first signing)
 echo -e "${BLUE}1. Signing embedded frameworks and XPC services...${NC}"
 
+COMMON_SIGN_FLAGS=(--force --sign "$SIGNING_IDENTITY")
+if [ "$AD_HOC" = false ]; then
+    COMMON_SIGN_FLAGS+=(--options runtime --timestamp)
+fi
+
 # Find and sign all frameworks
 find "$APP_PATH/Contents/Frameworks" -name "*.framework" -type d 2>/dev/null | while read -r framework; do
     echo -e "   ${YELLOW}→${NC} Signing $(basename "$framework")"
-    codesign --force --sign "$SIGNING_IDENTITY" \
-        --options runtime \
-        --timestamp \
-        "$framework"
+    codesign "${COMMON_SIGN_FLAGS[@]}" "$framework"
 done
 
 # Sign Sparkle XPC services with special entitlements
@@ -152,39 +165,28 @@ EOF
     # Sign Sparkle Installer Launcher
     if [ -d "$APP_PATH/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc" ]; then
         echo -e "   ${YELLOW}→${NC} Signing Sparkle Installer.xpc"
-        codesign --force --sign "$SIGNING_IDENTITY" \
+        codesign "${COMMON_SIGN_FLAGS[@]}" \
             --entitlements "$XPC_ENTITLEMENTS" \
-            --options runtime \
-            --timestamp \
             "$APP_PATH/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc"
     fi
 
     if [ -d "$APP_PATH/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/InstallerLauncher.xpc" ]; then
         echo -e "   ${YELLOW}→${NC} Signing Sparkle InstallerLauncher.xpc"
-        codesign --force --sign "$SIGNING_IDENTITY" \
+        codesign "${COMMON_SIGN_FLAGS[@]}" \
             --entitlements "$XPC_ENTITLEMENTS" \
-            --options runtime \
-            --timestamp \
             "$APP_PATH/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/InstallerLauncher.xpc"
     fi
 
     # Sign Sparkle framework itself
     echo -e "   ${YELLOW}→${NC} Signing Sparkle.framework"
-    codesign --force --sign "$SIGNING_IDENTITY" \
-        --options runtime \
-        --timestamp \
+    codesign "${COMMON_SIGN_FLAGS[@]}" \
         "$APP_PATH/Contents/Frameworks/Sparkle.framework"
 fi
 
 # Sign the main app bundle
 echo -e "${BLUE}3. Signing main app bundle...${NC}"
 
-SIGN_ARGS=(
-    --force
-    --sign "$SIGNING_IDENTITY"
-    --options runtime
-    --timestamp
-)
+SIGN_ARGS=("${COMMON_SIGN_FLAGS[@]}")
 
 if [ -n "$ENTITLEMENTS_FILE" ]; then
     SIGN_ARGS+=(--entitlements "$ENTITLEMENTS_FILE")

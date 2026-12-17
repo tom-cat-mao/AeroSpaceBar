@@ -25,12 +25,15 @@ if [[ "$HOMEBREW_TAP_PATH" != /* ]]; then
     HOMEBREW_TAP_PATH="$PROJECT_ROOT/$HOMEBREW_TAP_PATH"
 fi
 
-PUBLIC_REPO="rdrkr/AeroSpaceBar"
-HOMEBREW_TAP_REPO="rdrkr/homebrew-tap"
+PUBLIC_REPO="tom-cat-mao/AeroSpaceBar"
+HOMEBREW_TAP_REPO="tom-cat-mao/homebrew-tap"
 
 # Options
 SKIP_BUILD=false
 SKIP_NOTARIZE=false
+AD_HOC=false
+SKIP_APPCAST=false
+SKIP_CASK=false
 CREATE_DMG=false
 VERSION_ARG=""
 
@@ -45,6 +48,9 @@ Options:
     --version <ver>   Version to release (e.g., 1.0.1) - will bump version before release
     --skip-build      Skip building the app
     --skip-notarize   Skip Apple notarization
+    --ad-hoc          Sign with ad-hoc identity (-) and skip Apple notarization
+    --skip-appcast    Skip Sparkle appcast signing and update
+    --skip-cask       Skip Homebrew tap/cask update
     --dmg             Create DMG instead of ZIP (ZIP is default)
     -h, --help        Show this help message
 
@@ -56,6 +62,7 @@ Examples:
     $(basename "$0")                        # Release current version with ZIP (default)
     $(basename "$0") --version 1.0.1        # Bump to 1.0.1 and release
     $(basename "$0") --skip-notarize        # Skip notarization (for testing)
+    $(basename "$0") --ad-hoc --skip-cask   # Ad-hoc signed release without Homebrew tap
     $(basename "$0") --dmg                  # Create DMG instead of ZIP
     $(basename "$0") --version 1.0.1 --dmg  # Bump version and create DMG
 EOF
@@ -74,6 +81,19 @@ while [[ $# -gt 0 ]]; do
             ;;
         --skip-notarize)
             SKIP_NOTARIZE=true
+            shift
+            ;;
+        --ad-hoc)
+            AD_HOC=true
+            SKIP_NOTARIZE=true
+            shift
+            ;;
+        --skip-appcast)
+            SKIP_APPCAST=true
+            shift
+            ;;
+        --skip-cask)
+            SKIP_CASK=true
             shift
             ;;
         --dmg)
@@ -97,32 +117,45 @@ echo -e "${BOLD}${BLUE}AeroSpaceBar Automated Release${NC}"
 echo -e "${BOLD}${BLUE}========================================${NC}"
 echo ""
 
-# Ensure homebrew-tap repo is cloned
-echo -e "${BLUE}Checking homebrew-tap repository...${NC}"
-if [ ! -d "$HOMEBREW_TAP_PATH" ]; then
-    echo -e "${YELLOW}Homebrew-tap repo not found at: $HOMEBREW_TAP_PATH${NC}"
-    echo -e "${BLUE}Cloning homebrew-tap repository...${NC}"
-
-    PARENT_DIR="$(dirname "$HOMEBREW_TAP_PATH")"
-    mkdir -p "$PARENT_DIR"
-
-    if git clone "https://github.com/${HOMEBREW_TAP_REPO}.git" "$HOMEBREW_TAP_PATH"; then
-        echo -e "${GREEN}✓ Homebrew-tap repo cloned to: $HOMEBREW_TAP_PATH${NC}"
-    else
-        echo -e "${YELLOW}⚠ Failed to clone homebrew-tap repository (cask update will be skipped)${NC}"
-    fi
+# Ensure homebrew-tap repo is cloned (unless --skip-cask is set)
+if [ "$SKIP_CASK" = true ]; then
+    echo -e "${YELLOW}Skipping homebrew-tap check (--skip-cask)${NC}"
 else
-    echo -e "${GREEN}✓ Homebrew-tap repo found at: $HOMEBREW_TAP_PATH${NC}"
+    echo -e "${BLUE}Checking homebrew-tap repository ($HOMEBREW_TAP_REPO)...${NC}"
+    if [ ! -d "$HOMEBREW_TAP_PATH" ]; then
+        echo -e "${YELLOW}Homebrew-tap repo not found at: $HOMEBREW_TAP_PATH${NC}"
+        echo -e "${BLUE}Cloning homebrew-tap repository...${NC}"
 
-    # Pull latest changes
-    echo -e "${BLUE}Pulling latest changes from homebrew-tap repo...${NC}"
-    cd "$HOMEBREW_TAP_PATH"
-    if git pull origin main; then
-        echo -e "${GREEN}✓ Homebrew-tap repo updated${NC}"
+        PARENT_DIR="$(dirname "$HOMEBREW_TAP_PATH")"
+        mkdir -p "$PARENT_DIR"
+
+        if git clone "https://github.com/${HOMEBREW_TAP_REPO}.git" "$HOMEBREW_TAP_PATH"; then
+            echo -e "${GREEN}✓ Homebrew-tap repo cloned to: $HOMEBREW_TAP_PATH${NC}"
+        else
+            echo -e "${RED}✗ Failed to clone https://github.com/${HOMEBREW_TAP_REPO}.git${NC}" >&2
+            echo -e "${YELLOW}  Ensure the repository exists and contains Casks/aerospacebar.rb, or re-run with --skip-cask.${NC}" >&2
+            exit 1
+        fi
     else
-        echo -e "${YELLOW}⚠ Failed to pull latest changes (continuing anyway)${NC}"
+        echo -e "${GREEN}✓ Homebrew-tap repo found at: $HOMEBREW_TAP_PATH${NC}"
+
+        # Pull latest changes
+        echo -e "${BLUE}Pulling latest changes from homebrew-tap repo...${NC}"
+        cd "$HOMEBREW_TAP_PATH"
+        if git pull origin main; then
+            echo -e "${GREEN}✓ Homebrew-tap repo updated${NC}"
+        else
+            echo -e "${RED}✗ Failed to pull latest changes from homebrew-tap${NC}" >&2
+            exit 1
+        fi
+        cd "$PROJECT_ROOT"
     fi
-    cd "$PROJECT_ROOT"
+
+    if [ ! -f "$HOMEBREW_TAP_PATH/Casks/aerospacebar.rb" ]; then
+        echo -e "${RED}✗ Cask formula not found at $HOMEBREW_TAP_PATH/Casks/aerospacebar.rb${NC}" >&2
+        echo -e "${YELLOW}  Create Casks/aerospacebar.rb in $HOMEBREW_TAP_REPO first, or re-run with --skip-cask.${NC}" >&2
+        exit 1
+    fi
 fi
 echo ""
 
@@ -262,7 +295,14 @@ fi
 
 # Step 2: Pre-flight checks
 echo -e "${BLUE}Step 2: Running pre-flight checks...${NC}"
-if ! bash "$SCRIPT_DIR/preflight-check.sh"; then
+PREFLIGHT_ARGS=()
+if [ "$AD_HOC" = true ]; then
+    PREFLIGHT_ARGS+=(--ad-hoc)
+fi
+if [ "$SKIP_CASK" = true ]; then
+    PREFLIGHT_ARGS+=(--skip-cask)
+fi
+if ! bash "$SCRIPT_DIR/preflight-check.sh" "${PREFLIGHT_ARGS[@]}"; then
     echo -e "${RED}✗ Pre-flight checks failed${NC}"
     exit 1
 fi
@@ -296,7 +336,15 @@ if [ ! -d "$APP_PATH" ]; then
 fi
 
 # Step 5: Code sign and notarize
-if [ "$SKIP_NOTARIZE" = false ]; then
+if [ "$AD_HOC" = true ]; then
+    echo -e "${BLUE}Step 5: Ad-hoc signing (--ad-hoc; notarization skipped)...${NC}"
+    if bash "$SCRIPT_DIR/codesign-app.sh" --ad-hoc "$APP_PATH"; then
+        echo -e "${GREEN}✓ App ad-hoc signed${NC}"
+    else
+        echo -e "${RED}✗ Ad-hoc signing failed${NC}"
+        exit 1
+    fi
+elif [ "$SKIP_NOTARIZE" = false ]; then
     echo -e "${BLUE}Step 5: Signing and notarizing for distribution...${NC}"
     if ! bash "$SCRIPT_DIR/sign-and-notarize.sh" "$APP_PATH"; then
         echo -e "${RED}✗ Code signing/notarization failed${NC}"
@@ -304,7 +352,7 @@ if [ "$SKIP_NOTARIZE" = false ]; then
     fi
     echo -e "${GREEN}✓ App signed and notarized${NC}"
 else
-    echo -e "${BLUE}Step 5: Signing for development (notarization skipped)...${NC}"
+    echo -e "${BLUE}Step 5: Signing with Developer ID (notarization skipped)...${NC}"
     if bash "$SCRIPT_DIR/codesign-app.sh" "$APP_PATH"; then
         echo -e "${GREEN}✓ App signed with Developer ID${NC}"
     else
@@ -323,31 +371,33 @@ if [ "$CREATE_DMG" = true ]; then
         echo -e "${RED}✗ DMG creation failed${NC}"
         exit 1
     fi
+
+    if [ "$AD_HOC" = true ]; then
+        echo -e "${YELLOW}Step 6b: Skipping DMG Developer ID signing (--ad-hoc)${NC}"
+    elif [ "$SKIP_NOTARIZE" = false ]; then
+        echo -e "${BLUE}Step 6b: Signing and notarizing DMG for distribution...${NC}"
+        if ! bash "$SCRIPT_DIR/sign-and-notarize.sh" "$DISTRIBUTION_PATH"; then
+            echo -e "${RED}✗ DMG signing/notarization failed${NC}"
+            exit 1
+        fi
+        echo -e "${GREEN}✓ DMG signed and notarized${NC}"
+    else
+        echo -e "${BLUE}Step 6c: Signing DMG with Developer ID (notarization skipped)...${NC}"
+        if bash "$SCRIPT_DIR/codesign-app.sh" "$DISTRIBUTION_PATH"; then
+            echo -e "${GREEN}✓ DMG signed with Developer ID${NC}"
+        else
+            echo -e "${RED}✗ DMG signing with Developer ID failed${NC}"
+            exit 1
+        fi
+    fi
 else
     echo -e "${BLUE}Step 6a: Creating ZIP archive...${NC}"
     DISTRIBUTION_PATH="$PROJECT_ROOT/AeroSpaceBar-v${VERSION}.zip"
     cd "$PROJECT_ROOT/build/Build/Products/Release"
-    ditto -c -k --keepParent "AeroSpaceBar.app" "$DISTRIBUTION_PATH"
+    ditto -c -k --sequesterRsrc --keepParent "AeroSpaceBar.app" "$DISTRIBUTION_PATH"
+    cd "$PROJECT_ROOT"
 fi
-
-# Sign and notarize
-if [ "$SKIP_NOTARIZE" = false ]; then
-    echo -e "${BLUE}Step 6b: Signing and notarizing for distribution...${NC}"
-    if ! bash "$SCRIPT_DIR/sign-and-notarize.sh" "$DISTRIBUTION_PATH"; then
-        echo -e "${RED}✗ Code signing/notarization failed${NC}"
-        exit 1
-    fi
-    echo -e "${GREEN}✓ DMG signed and notarized${NC}"
-else
-    echo -e "${BLUE}Step 6c: Signing for development (notarization skipped)...${NC}"
-    if bash "$SCRIPT_DIR/codesign-app.sh" "$DISTRIBUTION_PATH"; then
-        echo -e "${GREEN}✓ DMG signed with Developer ID${NC}"
-    else
-        echo -e "${RED}✗ Signing with Developer ID failed${NC}"
-        exit 1
-    fi
-fi
-echo -e "${GREEN}✓ Distribution created and signed: $DISTRIBUTION_PATH${NC}"
+echo -e "${GREEN}✓ Distribution created: $DISTRIBUTION_PATH${NC}"
 echo ""
 
 # Step 7: Create GitHub release
@@ -380,6 +430,10 @@ elif [ -n "${GH_TOKEN:-}" ]; then
     PUBLIC_GH_REPO_TOKEN="$GH_TOKEN"
 fi
 
+if [ -z "${GH_TOKEN:-}" ] && [ -n "$PUBLIC_GH_REPO_TOKEN" ]; then
+    export GH_TOKEN="$PUBLIC_GH_REPO_TOKEN"
+fi
+
 RELEASE_ARGS=(
     "v$VERSION"
     --repo "$PUBLIC_REPO"
@@ -402,35 +456,41 @@ fi
 echo ""
 
 # Step 8: Update appcast
-echo -e "${BLUE}Step 8: Updating appcast.xml...${NC}"
-
 APPCAST_PATH="$PROJECT_ROOT/appcast.xml"
+APPCAST_COMMITTED=false
 
-if bash "$SCRIPT_DIR/update-appcast.sh" "$VERSION" "$BUILD" "$DISTRIBUTION_PATH" "$APPCAST_PATH"; then
-    echo -e "${GREEN}✓ Appcast updated and ZIP signed${NC}"
-
-    # Commit appcast changes (will push at end)
-    echo -e "${BLUE}Step 8b: Committing appcast changes...${NC}"
-    git add "$APPCAST_PATH"
-
-    # Check if there are changes to commit
-    if git diff --staged --quiet; then
-        echo -e "${YELLOW}⚠ No changes to commit in appcast${NC}"
-        APPCAST_COMMITTED=false
-    else
-        git commit -m "Update appcast for v$VERSION"
-        echo -e "${GREEN}✓ Appcast changes committed locally (will push after all operations succeed)${NC}"
-        APPCAST_COMMITTED=true
-    fi
+if [ "$SKIP_APPCAST" = true ]; then
+    echo -e "${YELLOW}Step 8: Skipping appcast update (--skip-appcast)${NC}"
 else
-    echo -e "${RED}✗ Failed to update appcast${NC}"
-    exit 1
+    echo -e "${BLUE}Step 8: Updating appcast.xml...${NC}"
+
+    if bash "$SCRIPT_DIR/update-appcast.sh" "$VERSION" "$BUILD" "$DISTRIBUTION_PATH" "$APPCAST_PATH"; then
+        echo -e "${GREEN}✓ Appcast updated and distribution signed${NC}"
+
+        # Commit appcast changes (will push at end)
+        echo -e "${BLUE}Step 8b: Committing appcast changes...${NC}"
+        git add "$APPCAST_PATH"
+
+        # Check if there are changes to commit
+        if git diff --staged --quiet; then
+            echo -e "${YELLOW}⚠ No changes to commit in appcast${NC}"
+        else
+            git commit -m "Update appcast for v$VERSION"
+            echo -e "${GREEN}✓ Appcast changes committed locally (will push after all operations succeed)${NC}"
+            APPCAST_COMMITTED=true
+        fi
+    else
+        echo -e "${RED}✗ Failed to update appcast${NC}"
+        exit 1
+    fi
 fi
 echo ""
 
 # Step 8c: Update Homebrew cask formula
 CASK_COMMITTED=false
-if [ -d "$HOMEBREW_TAP_PATH" ] && [ -f "$HOMEBREW_TAP_PATH/Casks/aerospacebar.rb" ]; then
+if [ "$SKIP_CASK" = true ]; then
+    echo -e "${YELLOW}Step 8c: Skipping Homebrew cask update (--skip-cask)${NC}"
+elif [ -d "$HOMEBREW_TAP_PATH" ] && [ -f "$HOMEBREW_TAP_PATH/Casks/aerospacebar.rb" ]; then
     echo -e "${BLUE}Step 8c: Updating Homebrew cask formula...${NC}"
 
     if bash "$SCRIPT_DIR/update-cask.sh" "$VERSION" "$DISTRIBUTION_PATH" "$HOMEBREW_TAP_PATH"; then

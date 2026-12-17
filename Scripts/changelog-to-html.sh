@@ -64,7 +64,7 @@ CONTENT=$(awk -v version="$VERSION" '
 # If no content found, provide a fallback
 if [ -z "$CONTENT" ]; then
     echo -e "${YELLOW}Warning: No changelog section found for version $VERSION${NC}" >&2
-    echo "<p>Release version $VERSION. For full changelog, visit <a href=\"https://github.com/rdrkr/AeroSpaceBar/blob/main/CHANGELOG.md\">CHANGELOG.md</a>.</p>"
+    echo "<p>Release version $VERSION. For full changelog, visit <a href=\"https://github.com/tom-cat-mao/AeroSpaceBar/blob/develop/CHANGELOG.md\">CHANGELOG.md</a>.</p>"
     exit 1
 fi
 

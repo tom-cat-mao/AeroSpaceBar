@@ -14,12 +14,16 @@ NC='\033[0m' # No Color
 # Usage information
 usage() {
     cat << EOF
-Usage: $(basename "$0") <appcast_path>
+Usage: $(basename "$0") [--allow-empty] <appcast_path>
 
 Verify appcast.xml integrity and format
 
 Arguments:
     appcast_path    Path to appcast.xml file
+
+Options:
+    --allow-empty   Allow a valid empty <channel> with 0 <item> entries
+    -h, --help      Show this help message
 
 Checks performed:
     - XML syntax validation
@@ -30,17 +34,41 @@ Checks performed:
 
 Examples:
     $(basename "$0") appcast.xml
+    $(basename "$0") --allow-empty appcast.xml
 EOF
 }
 
+ALLOW_EMPTY=false
+APPCAST_PATH=""
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --allow-empty)
+            ALLOW_EMPTY=true
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        -*)
+            echo -e "${RED}Error: Unknown option: $1${NC}" >&2
+            usage
+            exit 1
+            ;;
+        *)
+            APPCAST_PATH="$1"
+            shift
+            ;;
+    esac
+done
+
 # Check arguments
-if [ $# -lt 1 ]; then
+if [ -z "$APPCAST_PATH" ]; then
     echo -e "${RED}Error: Missing appcast path argument${NC}" >&2
     usage
     exit 1
 fi
-
-APPCAST_PATH="$1"
 
 # Check if appcast exists
 if [ ! -f "$APPCAST_PATH" ]; then
@@ -64,7 +92,7 @@ if xmllint --noout "$APPCAST_PATH" 2>/dev/null; then
 else
     echo -e "${RED}✗ XML syntax error${NC}"
     xmllint "$APPCAST_PATH" 2>&1 | head -n 5
-    ((ERRORS++))
+    ERRORS=$((ERRORS + 1))
 fi
 
 echo ""
@@ -75,7 +103,7 @@ if grep -q 'xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"'
     echo -e "${GREEN}✓ Sparkle namespace declared${NC}"
 else
     echo -e "${RED}✗ Missing Sparkle namespace${NC}"
-    ((ERRORS++))
+    ERRORS=$((ERRORS + 1))
 fi
 
 echo ""
@@ -85,9 +113,12 @@ echo -e "${BLUE}3. Checking release items...${NC}"
 ITEM_COUNT=$(xmllint --xpath "count(//item)" "$APPCAST_PATH" 2>/dev/null || echo "0")
 if [ "$ITEM_COUNT" -gt 0 ]; then
     echo -e "${GREEN}✓ Found $ITEM_COUNT release item(s)${NC}"
+elif [ "$ALLOW_EMPTY" = true ]; then
+    echo -e "${YELLOW}⚠ No release items found (allowed by --allow-empty)${NC}"
+    WARNINGS=$((WARNINGS + 1))
 else
     echo -e "${RED}✗ No release items found${NC}"
-    ((ERRORS++))
+    ERRORS=$((ERRORS + 1))
 fi
 
 echo ""
@@ -105,25 +136,25 @@ for ((i=1; i<=$ITEM_COUNT; i++)); do
     # Check version format
     if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$ ]]; then
         echo -e "   ${YELLOW}⚠ Unusual version format${NC}"
-        ((WARNINGS++))
+        WARNINGS=$((WARNINGS + 1))
     fi
 
     # Check build number
     if [[ ! "$BUILD" =~ ^[0-9]+$ ]]; then
         echo -e "   ${RED}✗ Invalid build number format${NC}"
-        ((ERRORS++))
+        ERRORS=$((ERRORS + 1))
     fi
 
     # Check URL
     if [ -z "$URL" ]; then
         echo -e "   ${RED}✗ Missing download URL${NC}"
-        ((ERRORS++))
+        ERRORS=$((ERRORS + 1))
     fi
 
     # Check signature
     if [ -z "$SIGNATURE" ]; then
         echo -e "   ${YELLOW}⚠ Missing EdDSA signature${NC}"
-        ((WARNINGS++))
+        WARNINGS=$((WARNINGS + 1))
     else
         echo -e "   ${GREEN}✓ Signature present${NC}"
     fi
