@@ -79,7 +79,14 @@ Until `tom-cat-mao/homebrew-tap` exists, run `./Scripts/release.sh --skip-cask` 
 4. Create local tag `v<version>` and push it to `origin`; create a **draft** GitHub Release with assets and publish it.
 5. Push `develop` so the Sparkle feed becomes visible only after its release assets are available, then push `homebrew-tap`.
 
-### Local Release
+### GitHub Actions Release (Preferred)
+1. Push the release-ready `develop` branch; the runner performs the build and uploads all release assets, so no local build upload is needed.
+2. Ensure Developer ID + notarization secrets and `SPARKLE_PRIVATE_KEY` (or `skip_appcast: true`) and `PUBLIC_REPO_TOKEN` (or `skip_cask: true`) are configured.
+3. Go to **Actions → Release → Run workflow** on `develop` and enter the target version.
+
+For unsigned testing without running a release, the existing **Build** workflow publishes a seven-day ad-hoc `AeroSpaceBar-macos-arm64-debug.zip` artifact.
+
+### Local Release (Fallback)
 1. Run pre-flight checks:
    ```bash
    ./Scripts/preflight-check.sh --ad-hoc --skip-cask
@@ -93,10 +100,6 @@ Until `tom-cat-mao/homebrew-tap` exists, run `./Scripts/release.sh --skip-cask` 
    ./Scripts/release.sh --version <version> --ad-hoc --skip-cask
    ```
    Omit `--ad-hoc` when `Developer ID Application` signing/notarization is configured, and omit `--skip-cask` once `tom-cat-mao/homebrew-tap` exists.
-
-### GitHub Actions Release
-1. Ensure Developer ID + notarization secrets and `SPARKLE_PRIVATE_KEY` (or `skip_appcast: true`) and `PUBLIC_REPO_TOKEN` (or `skip_cask: true`) are configured.
-2. Go to **Actions → Release → Run workflow** on `develop` and enter the target version.
 
 ## 7. Rollback
 

@@ -387,18 +387,21 @@ EdDSA signatures to ensure authenticity.
 
 #### Creating a Release
 
-**Automated (recommended):**
+**GitHub Actions (recommended):**
+
+1. Push the release-ready `develop` branch.
+2. Go to Actions → Release → Run workflow on `develop`.
+3. Enter the version and explicitly choose `skip_appcast` or `skip_cask` only when that distribution channel is intentionally disabled.
+
+The runner performs the clean build, Developer ID signing, notarization, Sparkle signing, release upload, and tap update; no local build upload is required. For unsigned testing, the existing **Build** workflow already uploads a seven-day ad-hoc `AeroSpaceBar-macos-arm64-debug.zip` artifact without using the Release pipeline.
+
+**Local fallback:**
 
 ```bash
 ./Scripts/release.sh --version 1.0.1
 ```
 
-This validates pre-flight checks, builds, signs, notarizes, verifies the Sparkle appcast, and creates a GitHub release. Local self-builds can explicitly use `--ad-hoc`; use `--skip-notarize`, `--skip-appcast`, or `--skip-cask` only when the corresponding distribution step is intentionally disabled.
-
-**Via GitHub Actions:**
-
-1. Go to Actions → Release → Run workflow
-2. Enter the version number
+This runs the same checks and release steps from the local checkout. Local self-builds can explicitly use `--ad-hoc`; use `--skip-notarize`, `--skip-appcast`, or `--skip-cask` only when the corresponding distribution step is intentionally disabled.
 
 **Available Scripts:**
 
