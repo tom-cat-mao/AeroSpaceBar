@@ -68,10 +68,45 @@ if [ ! -f "$ZIP_PATH" ]; then
     exit 1
 fi
 
-if [ ! -f "$CASK_FILE" ]; then
-    echo -e "${RED}Error: Cask formula not found at $CASK_FILE${NC}" >&2
-    echo -e "${YELLOW}  Ensure homebrew-tap repo is cloned at: $TAP_PATH${NC}" >&2
+if [ ! -d "$TAP_PATH" ]; then
+    echo -e "${RED}Error: Homebrew-tap repository not found at $TAP_PATH${NC}" >&2
+    echo -e "${YELLOW}  Clone tom-cat-mao/homebrew-tap to: $TAP_PATH${NC}" >&2
     exit 1
+fi
+
+mkdir -p "$TAP_PATH/Casks"
+
+if [ ! -f "$CASK_FILE" ]; then
+    echo -e "${BLUE}Cask formula not found; bootstrapping $CASK_FILE...${NC}"
+    cat > "$CASK_FILE" << 'EOF'
+cask "aerospacebar" do
+  version "0.0.0"
+  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+
+  url "https://github.com/tom-cat-mao/AeroSpaceBar/releases/download/v#{version}/AeroSpaceBar-v#{version}.zip"
+  name "AeroSpaceBar"
+  desc "Menu bar application for managing AeroSpace window manager spaces and windows"
+  homepage "https://github.com/tom-cat-mao/AeroSpaceBar"
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  depends_on macos: :sequoia
+
+  app "AeroSpaceBar.app"
+
+  postflight do
+    system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{appdir}/AeroSpaceBar.app"]
+  end
+
+  zap trash: [
+    "~/Library/Application Support/com.rdrkr.AeroSpaceBar",
+    "~/Library/Caches/com.rdrkr.AeroSpaceBar",
+    "~/Library/Preferences/com.rdrkr.AeroSpaceBar.plist",
+  ]
+end
+EOF
 fi
 
 # Compute SHA-256

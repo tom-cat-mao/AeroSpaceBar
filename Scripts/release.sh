@@ -149,7 +149,7 @@ else
             echo -e "${GREEN}✓ Homebrew-tap repo cloned to: $HOMEBREW_TAP_PATH${NC}"
         else
             echo -e "${RED}✗ Failed to clone https://github.com/${HOMEBREW_TAP_REPO}.git${NC}" >&2
-            echo -e "${YELLOW}  Ensure the repository exists and contains Casks/aerospacebar.rb, or re-run with --skip-cask.${NC}" >&2
+            echo -e "${YELLOW}  Ensure the repository exists, or re-run with --skip-cask.${NC}" >&2
             exit 1
         fi
     else
@@ -167,11 +167,6 @@ else
         cd "$PROJECT_ROOT"
     fi
 
-    if [ ! -f "$HOMEBREW_TAP_PATH/Casks/aerospacebar.rb" ]; then
-        echo -e "${RED}✗ Cask formula not found at $HOMEBREW_TAP_PATH/Casks/aerospacebar.rb${NC}" >&2
-        echo -e "${YELLOW}  Create Casks/aerospacebar.rb in $HOMEBREW_TAP_REPO first, or re-run with --skip-cask.${NC}" >&2
-        exit 1
-    fi
 fi
 echo ""
 
@@ -453,7 +448,7 @@ echo ""
 CASK_COMMITTED=false
 if [ "$SKIP_CASK" = true ]; then
     echo -e "${YELLOW}Step 8: Skipping Homebrew cask update (--skip-cask)${NC}"
-elif [ -d "$HOMEBREW_TAP_PATH" ] && [ -f "$HOMEBREW_TAP_PATH/Casks/aerospacebar.rb" ]; then
+elif [ -d "$HOMEBREW_TAP_PATH" ]; then
     echo -e "${BLUE}Step 8: Updating Homebrew cask formula...${NC}"
     if ! bash "$SCRIPT_DIR/update-cask.sh" "$VERSION" "$ZIP_PATH" "$HOMEBREW_TAP_PATH"; then
         echo -e "${RED}✗ Failed to update cask formula${NC}"
@@ -471,7 +466,7 @@ elif [ -d "$HOMEBREW_TAP_PATH" ] && [ -f "$HOMEBREW_TAP_PATH/Casks/aerospacebar.
     fi
     cd "$PROJECT_ROOT"
 else
-    echo -e "${RED}✗ Homebrew-tap or Casks/aerospacebar.rb missing (use --skip-cask to skip)${NC}"
+    echo -e "${RED}✗ Homebrew-tap repository missing at $HOMEBREW_TAP_PATH (use --skip-cask to skip)${NC}"
     exit 1
 fi
 echo ""

@@ -55,17 +55,15 @@ When resolving merge conflicts, keep the fork's values in:
    - Signs the app bundle and embedded Sparkle frameworks/XPC services with `-` (ad-hoc identity) and skips notarization.
    - **Gatekeeper limitation**: Ad-hoc / unnotarized builds do not pass macOS Gatekeeper automatically; recipients must right-click → Open, approve in System Settings → Privacy & Security, or run `xattr -dr com.apple.quarantine "/Applications/AeroSpaceBar.app"`.
 
-## 5. Homebrew Tap Prerequisites (`tom-cat-mao/homebrew-tap`)
+## 5. Homebrew Tap Bootstrap (`tom-cat-mao/homebrew-tap`)
 
 > [!IMPORTANT]
-> `https://github.com/tom-cat-mao/homebrew-tap` does **not** exist yet. `brew install --cask tom-cat-mao/tap/aerospacebar` will not work until the tap repository and cask are created.
+> `tom-cat-mao/homebrew-tap` is already created on GitHub (`main`) as an empty repository containing only a README, and `PUBLIC_REPO_TOKEN` is configured in `tom-cat-mao/AeroSpaceBar`. On the first release, `Scripts/update-cask.sh` creates `Casks/aerospacebar.rb` automatically and writes the real version and SHA-256, so no cask needs to be committed beforehand.
 
-Before enabling Homebrew distribution:
-1. Create the repository `tom-cat-mao/homebrew-tap` on GitHub (default branch `main`).
-2. Add `Casks/aerospacebar.rb` pointing to `https://github.com/tom-cat-mao/AeroSpaceBar/releases/download/v#{version}/AeroSpaceBar-v#{version}.zip` (including `sha256` and quarantine removal if unnotarized).
-3. Configure a `PUBLIC_REPO_TOKEN` secret in `tom-cat-mao/AeroSpaceBar` with write permissions to `tom-cat-mao/homebrew-tap`.
-
-Until `tom-cat-mao/homebrew-tap` exists, run `./Scripts/release.sh --skip-cask` locally, or dispatch GitHub Actions with `skip_cask: true`.
+On release:
+1. `Scripts/update-cask.sh` bootstraps `Casks/aerospacebar.rb` if missing, pointing to `https://github.com/tom-cat-mao/AeroSpaceBar/releases/download/v#{version}/AeroSpaceBar-v#{version}.zip`, with quarantine removal and `com.rdrkr.AeroSpaceBar` zap paths.
+2. `Scripts/release.sh` commits and pushes the new cask to `tom-cat-mao/homebrew-tap`.
+3. `--skip-cask` / `skip_cask: true` remains available only when intentionally disabling the Homebrew channel.
 
 ## 6. Release Procedure
 
@@ -75,7 +73,7 @@ Until `tom-cat-mao/homebrew-tap` exists, run `./Scripts/release.sh --skip-cask` 
 `release.sh` executes in safe order so failed builds or signatures never leave a public release:
 1. Pre-flight checks → build → sign/notarize → package `.zip` (plus `.dmg` when `--dmg` is set).
 2. Update and strictly verify `appcast.xml` (`verify-appcast.sh`), then commit locally.
-3. Update `homebrew-tap` cask locally (unless `--skip-cask`).
+3. Update `homebrew-tap` cask locally (unless `--skip-cask`), creating `Casks/aerospacebar.rb` on first release if the tap is empty.
 4. Create local tag `v<version>` and push it to `origin`; create a **draft** GitHub Release with assets and publish it.
 5. Push `develop` so the Sparkle feed becomes visible only after its release assets are available, then push `homebrew-tap`.
 

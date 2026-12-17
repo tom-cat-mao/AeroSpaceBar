@@ -78,13 +78,14 @@ the menu bar.
 > - Or go to System Settings → Privacy & Security → click "Allow Anyway" for AeroSpaceBar
 > - Or run: `xattr -dr com.apple.quarantine "/Applications/AeroSpaceBar.app"`
 
-### Option 1: Homebrew (Pending Tap Setup)
+### Option 1: Homebrew
 
 > [!NOTE]
-> The `tom-cat-mao/homebrew-tap` repository is **not yet created** on GitHub. Until the tap repository and
-> `Casks/aerospacebar.rb` are published (see [Docs/fork.md](Docs/fork.md)), use **Option 2** or **Option 3** below.
+> `tom-cat-mao/homebrew-tap` is created as an empty repository containing only a README. The first release
+> automatically creates `Casks/aerospacebar.rb` via `Scripts/update-cask.sh` (see [Docs/fork.md](Docs/fork.md)).
+> Until the first release is published, use **Option 2** or **Option 3** below.
 
-Once `tom-cat-mao/homebrew-tap` is published:
+Once the first release has populated the tap:
 
 ```bash
 brew tap tom-cat-mao/tap
@@ -329,7 +330,7 @@ fails the app build. Re-test before running `swift package update` on it.
 
 ### Releasing
 
-Releases are automated via `./Scripts/release.sh` or GitHub Actions (see [Docs/fork.md](Docs/fork.md) for CI secret requirements, local `--ad-hoc` Gatekeeper limitations, and Homebrew tap prerequisites).
+Releases are automated via `./Scripts/release.sh` or GitHub Actions (see [Docs/fork.md](Docs/fork.md) for CI secret requirements, local `--ad-hoc` Gatekeeper limitations, and Homebrew tap bootstrap). The first release bootstraps `Casks/aerospacebar.rb` automatically in an empty `tom-cat-mao/homebrew-tap` repository.
 GitHub Actions `Release` runs only on `develop` and requires Developer ID + Apple notarization secrets; local self-builds can pass `--ad-hoc` explicitly.
 
 The app checks for updates via Sparkle at:

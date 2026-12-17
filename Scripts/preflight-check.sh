@@ -281,7 +281,7 @@ if [ "$SKIP_CASK" = true ]; then
 elif [ -d "$HOMEBREW_TAP_PATH" ] && [ -f "$HOMEBREW_TAP_PATH/Casks/aerospacebar.rb" ]; then
     check_pass "Local homebrew-tap and Casks/aerospacebar.rb found at $HOMEBREW_TAP_PATH"
 elif [ -d "$HOMEBREW_TAP_PATH" ]; then
-    check_fail "Local homebrew-tap found at $HOMEBREW_TAP_PATH, but Casks/aerospacebar.rb is missing"
+    check_pass "Local homebrew-tap repo found at $HOMEBREW_TAP_PATH (Casks/aerospacebar.rb will be created by update-cask.sh)"
 elif command -v gh >/dev/null 2>&1 && gh repo view "$HOMEBREW_TAP_REPO" >/dev/null 2>&1; then
     check_pass "Remote $HOMEBREW_TAP_REPO repository exists on GitHub"
 else

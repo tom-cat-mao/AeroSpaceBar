@@ -148,6 +148,18 @@ assert_fail "preflight-check fails without --skip-appcast when sign_update/key m
 assert_fail "preflight-check fails without --skip-cask when homebrew-tap missing" \
     env PATH="$MOCK_BIN:$PATH" bash "$PREFLIGHT_REPO/Scripts/preflight-check.sh" --ad-hoc --skip-appcast
 
+# Empty tap repository (README only) is valid and will be bootstrapped by update-cask.sh
+EMPTY_TAP="$TMP_ROOT/empty-tap"
+mkdir -p "$EMPTY_TAP"
+git -C "$EMPTY_TAP" init -q -b main
+git -C "$EMPTY_TAP" config user.email "test@example.com"
+git -C "$EMPTY_TAP" config user.name "Test"
+echo "# homebrew-tap" > "$EMPTY_TAP/README.md"
+git -C "$EMPTY_TAP" add README.md
+git -C "$EMPTY_TAP" commit -q -m "init"
+assert_ok "preflight-check accepts an empty homebrew-tap repo (README only)" \
+    env PATH="$MOCK_BIN:$PATH" HOMEBREW_TAP_PATH="$EMPTY_TAP" bash "$PREFLIGHT_REPO/Scripts/preflight-check.sh" --ad-hoc --skip-appcast
+
 # Dirty working tree
 echo "dirty" > "$PREFLIGHT_REPO/untracked.txt"
 assert_fail "preflight-check fails on untracked/dirty file" \
@@ -194,6 +206,32 @@ cp "$PROJECT_ROOT/appcast.xml" "$UPDATE_APPCAST"
 assert_ok "update-appcast signs and updates an existing feed" \
     env PATH="$MOCK_BIN:$PATH" SIGN_UPDATE="$MOCK_BIN/sign_update" SPARKLE_PRIVATE_KEY="dummykey" bash "$SCRIPT_DIR/update-appcast.sh" "1.1.1" "20" "$DUMMY_ZIP" "$UPDATE_APPCAST"
 assert_ok "update-appcast removes its backup file" test ! -e "$UPDATE_APPCAST.backup"
+
+echo "=== 6. update-cask.sh bootstraps an empty tap ==="
+CASK_TAP="$TMP_ROOT/cask-tap"
+mkdir -p "$CASK_TAP"
+git -C "$CASK_TAP" init -q -b main
+git -C "$CASK_TAP" config user.email "test@example.com"
+git -C "$CASK_TAP" config user.name "Test"
+echo "# homebrew-tap" > "$CASK_TAP/README.md"
+git -C "$CASK_TAP" add README.md
+git -C "$CASK_TAP" commit -q -m "init"
+CASK_ZIP="$TMP_ROOT/AeroSpaceBar-v1.2.3.zip"
+echo "fake zip content v1.2.3" > "$CASK_ZIP"
+CASK_SHA=$(shasum -a 256 "$CASK_ZIP" | awk '{print $1}')
+assert_ok "update-cask.sh creates Casks/aerospacebar.rb in an empty tap" \
+    bash "$SCRIPT_DIR/update-cask.sh" "1.2.3" "$CASK_ZIP" "$CASK_TAP"
+CASK_FILE="$CASK_TAP/Casks/aerospacebar.rb"
+assert_ok "bootstrapped cask has URL with real version" \
+    grep -qF 'url "https://github.com/tom-cat-mao/AeroSpaceBar/releases/download/v#{version}/AeroSpaceBar-v#{version}.zip"' "$CASK_FILE"
+assert_ok "bootstrapped cask has real version" \
+    grep -qF '  version "1.2.3"' "$CASK_FILE"
+assert_ok "bootstrapped cask has real sha256" \
+    grep -qF "  sha256 \"$CASK_SHA\"" "$CASK_FILE"
+assert_ok "bootstrapped cask preserves com.rdrkr.AeroSpaceBar zap paths" \
+    grep -qF '~/Library/Application Support/com.rdrkr.AeroSpaceBar' "$CASK_FILE"
+assert_fail "update-cask.sh fails clearly when tap repository is missing" \
+    bash "$SCRIPT_DIR/update-cask.sh" "1.2.3" "$CASK_ZIP" "$TMP_ROOT/missing-tap"
 
 DRAFT_LINE=$(grep -n 'gh release create' "$SCRIPT_DIR/release.sh" | head -n 1 | cut -d: -f1)
 PUSH_DEVELOP_LINE=$(grep -n 'git push origin develop' "$SCRIPT_DIR/release.sh" | head -n 1 | cut -d: -f1)
