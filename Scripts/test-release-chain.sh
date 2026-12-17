@@ -47,7 +47,7 @@ assert_ok "release.yaml restricts job to develop" grep -q "github.ref == 'refs/h
 assert_ok "release.yaml has skip_appcast input" grep -q "skip_appcast:" "$PROJECT_ROOT/.github/workflows/release.yaml"
 assert_ok "release.yaml has skip_cask input" grep -q "skip_cask:" "$PROJECT_ROOT/.github/workflows/release.yaml"
 assert_fail "release.yaml must not auto-fallback to --ad-hoc" grep -q -- "--ad-hoc" "$PROJECT_ROOT/.github/workflows/release.yaml"
-assert_ok "release.yaml configures git commit identity" grep -q 'git config user.name "github-actions\[bot\]"' "$PROJECT_ROOT/.github/workflows/release.yaml"
+assert_ok "release.yaml configures shared git identity for main and tap repositories" grep -q 'git config --global user.name "github-actions\[bot\]"' "$PROJECT_ROOT/.github/workflows/release.yaml"
 assert_ok "nested CI homebrew-tap checkout is ignored" grep -q '^/homebrew-tap/$' "$PROJECT_ROOT/.gitignore"
 
 for f in "$SCRIPT_DIR"/*.sh; do

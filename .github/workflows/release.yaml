@@ -144,8 +144,8 @@ jobs:
           SKIP_APPCAST: ${{ steps.release-config.outputs.skip_appcast }}
           SKIP_CASK: ${{ steps.release-config.outputs.skip_cask }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           chmod +x ./Scripts/release.sh
           RELEASE_ARGS=(--version "${{ github.event.inputs.version }}")
 
