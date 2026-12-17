@@ -47,7 +47,7 @@ When resolving merge conflicts, keep the fork's values in:
    - Restricted to `refs/heads/develop`.
    - **Requires** Developer ID + Apple notarization secrets (`CERTIFICATES_P12`, `CERTIFICATES_PASSWORD`, `NOTARIZATION_APPLE_ID`, `NOTARIZATION_PASSWORD`, `NOTARIZATION_TEAM_ID`). Missing secrets fail immediately; CI never silently falls back to ad-hoc public releases.
    - `skip_appcast` and `skip_cask` are explicit `workflow_dispatch` inputs (both default to `false`).
-   - Current repository secret status: `SPARKLE_PRIVATE_KEY` is configured; Developer ID / notarization secrets and `PUBLIC_REPO_TOKEN` are not yet configured.
+   - Current repository secret status: `SPARKLE_PRIVATE_KEY` and `PUBLIC_REPO_TOKEN` are configured; Developer ID / notarization secrets are not yet configured.
 2. **Local Developer ID without Notarization** (`./Scripts/release.sh --skip-notarize`):
    - Requires `Developer ID Application` certificate in Keychain.
 3. **Local Ad-hoc / Unsigned Self-Built Release** (`./Scripts/release.sh --ad-hoc`):
