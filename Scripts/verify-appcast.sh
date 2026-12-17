@@ -153,8 +153,8 @@ for ((i=1; i<=$ITEM_COUNT; i++)); do
 
     # Check signature
     if [ -z "$SIGNATURE" ]; then
-        echo -e "   ${YELLOW}⚠ Missing EdDSA signature${NC}"
-        WARNINGS=$((WARNINGS + 1))
+        echo -e "   ${RED}✗ Missing EdDSA signature${NC}"
+        ERRORS=$((ERRORS + 1))
     else
         echo -e "   ${GREEN}✓ Signature present${NC}"
     fi

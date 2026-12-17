@@ -76,8 +76,8 @@ Until `tom-cat-mao/homebrew-tap` exists, run `./Scripts/release.sh --skip-cask` 
 1. Pre-flight checks → build → sign/notarize → package `.zip` (plus `.dmg` when `--dmg` is set).
 2. Update and strictly verify `appcast.xml` (`verify-appcast.sh`), then commit locally.
 3. Update `homebrew-tap` cask locally (unless `--skip-cask`).
-4. Create local tag `v<version>`, push `develop` and `v<version>` to `origin`.
-5. Create a **draft** GitHub Release with assets, then publish (`--draft=false`) and push `homebrew-tap`.
+4. Create local tag `v<version>` and push it to `origin`; create a **draft** GitHub Release with assets and publish it.
+5. Push `develop` so the Sparkle feed becomes visible only after its release assets are available, then push `homebrew-tap`.
 
 ### Local Release
 1. Run pre-flight checks:

@@ -95,9 +95,17 @@ fi
 
 KEY_FILE=""
 TEMP_ITEM_FILE=""
+BACKUP_PATH=""
+UPDATE_SUCCEEDED=false
 cleanup() {
     [ -n "$KEY_FILE" ] && rm -f "$KEY_FILE"
     [ -n "$TEMP_ITEM_FILE" ] && rm -f "$TEMP_ITEM_FILE"
+    if [ -n "$BACKUP_PATH" ] && [ -f "$BACKUP_PATH" ]; then
+        if [ "$UPDATE_SUCCEEDED" != true ]; then
+            cp "$BACKUP_PATH" "$APPCAST_PATH"
+        fi
+        rm -f "$BACKUP_PATH"
+    fi
 }
 trap cleanup EXIT
 
@@ -179,7 +187,8 @@ EOF
 # Update appcast.xml
 if [ -f "$APPCAST_PATH" ]; then
     # Backup existing appcast
-    cp "$APPCAST_PATH" "$APPCAST_PATH.backup"
+    BACKUP_PATH="$APPCAST_PATH.backup"
+    cp "$APPCAST_PATH" "$BACKUP_PATH"
     echo -e "${GREEN}✓ Backed up existing appcast${NC}"
 
     # Create temp file with new item
@@ -214,4 +223,5 @@ fi
 
 echo ""
 echo -e "${GREEN}✅ Appcast updated successfully!${NC}"
+UPDATE_SUCCEEDED=true
 echo -e "${BLUE}Review the changes:${NC} git diff $APPCAST_PATH"

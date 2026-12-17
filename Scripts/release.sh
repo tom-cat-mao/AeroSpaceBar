@@ -476,20 +476,14 @@ else
 fi
 echo ""
 
-# Step 9: Create local tag and push branch/tag to origin
-echo -e "${BLUE}Step 9: Tagging and pushing to origin...${NC}"
+# Step 9: Create local tag and push it to origin
+echo -e "${BLUE}Step 9: Tagging and pushing tag to origin...${NC}"
 if git rev-parse "v$VERSION" >/dev/null 2>&1; then
     echo -e "${YELLOW}⚠ Tag v$VERSION already exists locally${NC}"
 else
     git tag -a "v$VERSION" -m "Release $VERSION"
     echo -e "${GREEN}✓ Created local tag v$VERSION${NC}"
 fi
-
-if ! git push origin develop; then
-    echo -e "${RED}✗ Failed to push develop to origin${NC}"
-    exit 1
-fi
-echo -e "${GREEN}✓ Pushed develop to origin${NC}"
 
 if ! git push origin "v$VERSION"; then
     echo -e "${RED}✗ Failed to push tag v$VERSION to origin${NC}"
@@ -540,6 +534,13 @@ if ! gh release edit "v$VERSION" --repo "$PUBLIC_REPO" --draft=false; then
     exit 1
 fi
 echo -e "${GREEN}✓ GitHub release v$VERSION published${NC}"
+
+# Push the appcast only after its release assets are publicly available.
+if ! git push origin develop; then
+    echo -e "${RED}✗ Failed to push develop to origin${NC}"
+    exit 1
+fi
+echo -e "${GREEN}✓ Pushed develop to origin${NC}"
 echo ""
 
 # Step 11: Push cask changes to homebrew-tap repo

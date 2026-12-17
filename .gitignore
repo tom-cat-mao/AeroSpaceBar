@@ -183,3 +183,4 @@ default.profraw
 .env
 /.claude/worktrees
 /.antigravitycli
+/homebrew-tap/

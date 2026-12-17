@@ -47,6 +47,8 @@ assert_ok "release.yaml restricts job to develop" grep -q "github.ref == 'refs/h
 assert_ok "release.yaml has skip_appcast input" grep -q "skip_appcast:" "$PROJECT_ROOT/.github/workflows/release.yaml"
 assert_ok "release.yaml has skip_cask input" grep -q "skip_cask:" "$PROJECT_ROOT/.github/workflows/release.yaml"
 assert_fail "release.yaml must not auto-fallback to --ad-hoc" grep -q -- "--ad-hoc" "$PROJECT_ROOT/.github/workflows/release.yaml"
+assert_ok "release.yaml configures git commit identity" grep -q 'git config user.name "github-actions\[bot\]"' "$PROJECT_ROOT/.github/workflows/release.yaml"
+assert_ok "nested CI homebrew-tap checkout is ignored" grep -q '^/homebrew-tap/$' "$PROJECT_ROOT/.gitignore"
 
 for f in "$SCRIPT_DIR"/*.sh; do
     assert_ok "bash -n $(basename "$f")" bash -n "$f"
@@ -181,6 +183,21 @@ EOF
 chmod +x "$MOCK_BIN/sign_update"
 assert_fail "update-appcast fails when sign_update fails" \
     env PATH="$MOCK_BIN:$PATH" SPARKLE_PRIVATE_KEY="dummykey" bash "$SCRIPT_DIR/update-appcast.sh" "1.1.1" "20" "$DUMMY_ZIP" "$TMP_ROOT/appcast.xml"
+
+cat > "$MOCK_BIN/sign_update" << 'EOF'
+#!/bin/bash
+echo 'sparkle:edSignature="dGVzdA=="'
+EOF
+chmod +x "$MOCK_BIN/sign_update"
+UPDATE_APPCAST="$TMP_ROOT/update-appcast.xml"
+cp "$PROJECT_ROOT/appcast.xml" "$UPDATE_APPCAST"
+assert_ok "update-appcast signs and updates an existing feed" \
+    env PATH="$MOCK_BIN:$PATH" SPARKLE_PRIVATE_KEY="dummykey" bash "$SCRIPT_DIR/update-appcast.sh" "1.1.1" "20" "$DUMMY_ZIP" "$UPDATE_APPCAST"
+assert_ok "update-appcast removes its backup file" test ! -e "$UPDATE_APPCAST.backup"
+
+DRAFT_LINE=$(grep -n 'gh release create' "$SCRIPT_DIR/release.sh" | head -n 1 | cut -d: -f1)
+PUSH_DEVELOP_LINE=$(grep -n 'git push origin develop' "$SCRIPT_DIR/release.sh" | head -n 1 | cut -d: -f1)
+assert_ok "release assets are published before the appcast feed" test "$DRAFT_LINE" -lt "$PUSH_DEVELOP_LINE"
 
 echo ""
 echo "Summary: $PASS_COUNT passed, $FAIL_COUNT failed"
