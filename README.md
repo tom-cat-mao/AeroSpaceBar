@@ -383,6 +383,7 @@ EdDSA signatures to ensure authenticity.
    | `NOTARIZATION_PASSWORD` | App-specific password from appleid.apple.com        |
    | `NOTARIZATION_TEAM_ID`  | Apple Developer Team ID (10-character code)         |
    | `SPARKLE_PRIVATE_KEY`   | Sparkle EdDSA private key for signing updates       |
+   | `PUBLIC_REPO_TOKEN`     | Token with write access to `tom-cat-mao/homebrew-tap` |
 
 #### Creating a Release
 
@@ -392,7 +393,7 @@ EdDSA signatures to ensure authenticity.
 ./Scripts/release.sh --version 1.0.1
 ```
 
-This validates pre-flight checks, builds, signs, notarizes, creates a GitHub release, updates appcast.xml, and pushes.
+This validates pre-flight checks, builds, signs, notarizes, verifies the Sparkle appcast, and creates a GitHub release. Local self-builds can explicitly use `--ad-hoc`; use `--skip-notarize`, `--skip-appcast`, or `--skip-cask` only when the corresponding distribution step is intentionally disabled.
 
 **Via GitHub Actions:**
 

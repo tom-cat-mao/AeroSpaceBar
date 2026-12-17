@@ -70,6 +70,10 @@ cat > "$UNSIGNED_APPCAST" << 'EOF'
   </channel>
 </rss>
 EOF
+assert_fail "verify-appcast fails on missing EdDSA signature" bash "$SCRIPT_DIR/verify-appcast.sh" "$UNSIGNED_APPCAST"
+BAD_BUILD_APPCAST="$TMP_ROOT/bad-build-appcast.xml"
+sed 's#<sparkle:version>20</sparkle:version>#<sparkle:version>not-a-number</sparkle:version>#' \
+    "$UNSIGNED_APPCAST" > "$BAD_BUILD_APPCAST"
 assert_fail "verify-appcast fails on non-numeric build number" bash "$SCRIPT_DIR/verify-appcast.sh" "$BAD_BUILD_APPCAST"
 BAD_URL_APPCAST="$TMP_ROOT/bad-url-appcast.xml"
 sed 's/url="[^"]*"//' "$UNSIGNED_APPCAST" > "$BAD_URL_APPCAST"

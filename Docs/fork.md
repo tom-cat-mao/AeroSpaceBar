@@ -65,7 +65,7 @@ Before enabling Homebrew distribution:
 2. Add `Casks/aerospacebar.rb` pointing to `https://github.com/tom-cat-mao/AeroSpaceBar/releases/download/v#{version}/AeroSpaceBar-v#{version}.zip` (including `sha256` and quarantine removal if unnotarized).
 3. Configure a `PUBLIC_REPO_TOKEN` secret in `tom-cat-mao/AeroSpaceBar` with write permissions to `tom-cat-mao/homebrew-tap`.
 
-Until `tom-cat-mao/homebrew-tap` exists, run `./Scripts/release.sh --skip-cask` locally, or leave `PUBLIC_REPO_TOKEN` unset in GitHub Actions.
+Until `tom-cat-mao/homebrew-tap` exists, run `./Scripts/release.sh --skip-cask` locally, or dispatch GitHub Actions with `skip_cask: true`.
 
 ## 6. Release Procedure
 
