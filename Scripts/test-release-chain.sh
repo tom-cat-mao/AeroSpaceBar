@@ -243,6 +243,9 @@ assert_fail "update-cask.sh fails clearly when tap repository is missing" \
 DRAFT_LINE=$(grep -n 'gh release create' "$SCRIPT_DIR/release.sh" | head -n 1 | cut -d: -f1)
 PUSH_DEVELOP_LINE=$(grep -n 'git push origin develop' "$SCRIPT_DIR/release.sh" | head -n 1 | cut -d: -f1)
 assert_ok "release assets are published before the appcast feed" test "$DRAFT_LINE" -lt "$PUSH_DEVELOP_LINE"
+RESOLVE_DEPENDENCIES_LINE=$(grep -n -- '-resolvePackageDependencies' "$SCRIPT_DIR/release.sh" | head -n 1 | cut -d: -f1)
+PREFLIGHT_LINE=$(grep -n 'Step 2: Running pre-flight checks' "$SCRIPT_DIR/release.sh" | head -n 1 | cut -d: -f1)
+assert_ok "Sparkle tools are resolved before release preflight" test "$RESOLVE_DEPENDENCIES_LINE" -lt "$PREFLIGHT_LINE"
 
 echo ""
 echo "Summary: $PASS_COUNT passed, $FAIL_COUNT failed"

@@ -308,6 +308,19 @@ else
     VERSION_COMMITTED=false
 fi
 
+# Resolve Sparkle's binary tools before preflight on clean CI runners.
+if [ "$SKIP_APPCAST" = false ] && [ ! -f "$PROJECT_ROOT/build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update" ] && ! command -v sign_update >/dev/null 2>&1; then
+    echo -e "${BLUE}Resolving package dependencies for Sparkle signing tools...${NC}"
+    if ! xcodebuild \
+        -project "$PROJECT_ROOT/AeroSpaceBar.xcodeproj" \
+        -scheme AeroSpaceBar \
+        -derivedDataPath "$PROJECT_ROOT/build" \
+        -resolvePackageDependencies; then
+        echo -e "${RED}✗ Failed to resolve Sparkle signing tools${NC}" >&2
+        exit 1
+    fi
+fi
+
 # Step 2: Pre-flight checks
 echo -e "${BLUE}Step 2: Running pre-flight checks...${NC}"
 PREFLIGHT_ARGS=()
