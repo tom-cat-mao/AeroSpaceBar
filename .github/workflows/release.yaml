@@ -50,28 +50,12 @@ jobs:
       - name: Validate release secrets and inputs
         id: release-config
         env:
-          CERTIFICATES_P12: ${{ secrets.CERTIFICATES_P12 }}
-          CERTIFICATES_PASSWORD: ${{ secrets.CERTIFICATES_PASSWORD }}
-          NOTARIZATION_APPLE_ID: ${{ secrets.NOTARIZATION_APPLE_ID }}
-          NOTARIZATION_PASSWORD: ${{ secrets.NOTARIZATION_PASSWORD }}
-          NOTARIZATION_TEAM_ID: ${{ secrets.NOTARIZATION_TEAM_ID }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
           PUBLIC_REPO_TOKEN: ${{ secrets.PUBLIC_REPO_TOKEN }}
           SKIP_APPCAST_INPUT: ${{ inputs.skip_appcast }}
           SKIP_CASK_INPUT: ${{ inputs.skip_cask }}
         run: |
-          # 1. Public CI releases require Developer ID signing + Apple notarization.
-          if [ -z "$CERTIFICATES_P12" ] || [ -z "$CERTIFICATES_PASSWORD" ]; then
-            echo "::error::CERTIFICATES_P12 and CERTIFICATES_PASSWORD are required for CI releases (no automatic ad-hoc fallback)."
-            exit 1
-          fi
-
-          if [ -z "$NOTARIZATION_APPLE_ID" ] || [ -z "$NOTARIZATION_PASSWORD" ] || [ -z "$NOTARIZATION_TEAM_ID" ]; then
-            echo "::error::NOTARIZATION_APPLE_ID, NOTARIZATION_PASSWORD, and NOTARIZATION_TEAM_ID are required for CI releases."
-            exit 1
-          fi
-
-          # 2. Explicit skip_appcast handling
+          # 1. Explicit skip_appcast handling
           if [ "$SKIP_APPCAST_INPUT" = "true" ]; then
             echo "skip_appcast=true" >> "$GITHUB_OUTPUT"
             echo "::warning::skip_appcast=true; appcast.xml will not be updated."
@@ -82,7 +66,7 @@ jobs:
             exit 1
           fi
 
-          # 3. Explicit skip_cask handling
+          # 2. Explicit skip_cask handling
           if [ "$SKIP_CASK_INPUT" = "true" ]; then
             echo "skip_cask=true" >> "$GITHUB_OUTPUT"
             echo "::warning::skip_cask=true; tom-cat-mao/homebrew-tap will not be updated."
@@ -90,37 +74,6 @@ jobs:
             echo "skip_cask=false" >> "$GITHUB_OUTPUT"
           else
             echo "::error::PUBLIC_REPO_TOKEN secret is required to update tom-cat-mao/homebrew-tap unless skip_cask=true."
-            exit 1
-          fi
-
-      - name: Import code signing certificates
-        env:
-          CERTIFICATES_P12: ${{ secrets.CERTIFICATES_P12 }}
-          CERTIFICATES_PASSWORD: ${{ secrets.CERTIFICATES_PASSWORD }}
-        run: |
-          # Create keychain
-          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
-          KEYCHAIN_PASSWORD=$(openssl rand -base64 32)
-
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-
-          # Import certificate
-          echo "$CERTIFICATES_P12" | base64 --decode > certificate.p12
-          security import certificate.p12 -P "$CERTIFICATES_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-          rm certificate.p12
-
-          # Set keychain as default
-          security list-keychain -d user -s "$KEYCHAIN_PATH"
-          security default-keychain -s "$KEYCHAIN_PATH"
-
-          echo "Signing identities available after import:"
-          security find-identity -v -p codesigning
-          if ! security find-identity -v -p codesigning | grep -q "Developer ID Application"; then
-            echo "All identities, including invalid/expired ones:"
-            security find-identity -p codesigning || true
-            echo "::error::CERTIFICATES_P12 imported no valid 'Developer ID Application' identity."
             exit 1
           fi
 
@@ -138,16 +91,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PUBLIC_REPO_TOKEN: ${{ secrets.PUBLIC_REPO_TOKEN }}
           HOMEBREW_TAP_PATH: homebrew-tap
-          NOTARIZATION_APPLE_ID: ${{ secrets.NOTARIZATION_APPLE_ID }}
-          NOTARIZATION_PASSWORD: ${{ secrets.NOTARIZATION_PASSWORD }}
-          NOTARIZATION_TEAM_ID: ${{ secrets.NOTARIZATION_TEAM_ID }}
           SKIP_APPCAST: ${{ steps.release-config.outputs.skip_appcast }}
           SKIP_CASK: ${{ steps.release-config.outputs.skip_cask }}
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           chmod +x ./Scripts/release.sh
-          RELEASE_ARGS=(--version "${{ github.event.inputs.version }}")
+          RELEASE_ARGS=(--version "${{ github.event.inputs.version }}" --ad-hoc)
 
           if [ "$SKIP_APPCAST" = "true" ]; then
             RELEASE_ARGS+=(--skip-appcast)

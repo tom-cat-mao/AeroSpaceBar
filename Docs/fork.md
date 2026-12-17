@@ -41,19 +41,21 @@ When resolving merge conflicts, keep the fork's values in:
 
 ## 4. Code Signing & Notarization Modes
 
-`Scripts/codesign-app.sh` and `Scripts/preflight-check.sh` strictly require a `Developer ID Application` certificate for non-ad-hoc releases (no `Apple Development` fallback).
+This fork is maintained for **self-use distribution via Nix + Homebrew**, so CI releases default to ad-hoc signing without Apple notarization and require **no Apple Developer account**. `Scripts/codesign-app.sh` and `Scripts/preflight-check.sh` still strictly require a `Developer ID Application` certificate when local non-ad-hoc signing is requested (no `Apple Development` fallback).
 
-1. **CI Release (`.github/workflows/release.yaml`)**:
+1. **CI Release (`.github/workflows/release.yaml`) — default, self-use ad-hoc**:
    - Restricted to `refs/heads/develop`.
-   - **Requires** Developer ID + Apple notarization secrets (`CERTIFICATES_P12`, `CERTIFICATES_PASSWORD`, `NOTARIZATION_APPLE_ID`, `NOTARIZATION_PASSWORD`, `NOTARIZATION_TEAM_ID`). Missing secrets fail immediately; CI never silently falls back to ad-hoc public releases.
-   - `skip_appcast` and `skip_cask` are explicit `workflow_dispatch` inputs (both default to `false`).
-   - Current repository secret status: `SPARKLE_PRIVATE_KEY` and `PUBLIC_REPO_TOKEN` are configured; Developer ID / notarization secrets are not yet configured.
-2. **Local Developer ID without Notarization** (`./Scripts/release.sh --skip-notarize`):
-   - Requires `Developer ID Application` certificate in Keychain.
-3. **Local Ad-hoc / Unsigned Self-Built Release** (`./Scripts/release.sh --ad-hoc`):
-   - Explicitly opted-in for local builds when no Developer ID certificate is available.
+   - Always passes `--ad-hoc` explicitly to `Scripts/release.sh`: the app is ad-hoc signed (`-`) and **not notarized**.
+   - **No Developer ID or notarization secrets are required**: `CERTIFICATES_P12`, `CERTIFICATES_PASSWORD`, `NOTARIZATION_APPLE_ID`, `NOTARIZATION_PASSWORD`, and `NOTARIZATION_TEAM_ID` are not used, and CI does not import certificates.
+   - Requires only `SPARKLE_PRIVATE_KEY` (unless `skip_appcast: true`) and `PUBLIC_REPO_TOKEN` (unless `skip_cask: true`) as explicit `workflow_dispatch` inputs/secrets (both skip inputs default to `false`).
+2. **Local Developer ID without Notarization** (`./Scripts/release.sh --skip-notarize`, optional):
+   - Requires a `Developer ID Application` certificate in Keychain.
+3. **Local Ad-hoc / Self-Built Release** (`./Scripts/release.sh --ad-hoc`):
    - Signs the app bundle and embedded Sparkle frameworks/XPC services with `-` (ad-hoc identity) and skips notarization.
-   - **Gatekeeper limitation**: Ad-hoc / unnotarized builds do not pass macOS Gatekeeper automatically; recipients must right-click → Open, approve in System Settings → Privacy & Security, or run `xattr -dr com.apple.quarantine "/Applications/AeroSpaceBar.app"`.
+   - Matches the CI release behavior and needs no Apple Developer account.
+4. **Gatekeeper & quarantine**:
+   - Ad-hoc / unnotarized builds do not pass macOS Gatekeeper automatically. The Homebrew cask `postflight` removes `com.apple.quarantine` from the installed app so Homebrew installs work out of the box.
+   - Manual installs may require right-click → Open, approval in System Settings → Privacy & Security, or `xattr -dr com.apple.quarantine "/Applications/AeroSpaceBar.app"`.
 
 ## 5. Homebrew Tap Bootstrap (`tom-cat-mao/homebrew-tap`)
 
@@ -71,18 +73,18 @@ On release:
 `preflight-check.sh` and `release.sh` enforce a clean git working tree (uncommitted/untracked changes must not be released), branch `develop`, `origin` pointing to `tom-cat-mao/AeroSpaceBar`, `SUFeedURL` pointing to `develop/appcast.xml`, a 32-byte base64 `SUPublicEDKey`, and `generate-changelog.sh` compatibility with macOS `/bin/bash`.
 
 `release.sh` executes in safe order so failed builds or signatures never leave a public release:
-1. Pre-flight checks → build → sign/notarize → package `.zip` (plus `.dmg` when `--dmg` is set).
+1. Pre-flight checks → build → sign (ad-hoc by default in CI) → package `.zip` (plus `.dmg` when `--dmg` is set).
 2. Update and strictly verify `appcast.xml` (`verify-appcast.sh`), then commit locally.
 3. Update `homebrew-tap` cask locally (unless `--skip-cask`), creating `Casks/aerospacebar.rb` on first release if the tap is empty.
 4. Create local tag `v<version>` and push it to `origin`; create a **draft** GitHub Release with assets and publish it.
 5. Push `develop` so the Sparkle feed becomes visible only after its release assets are available, then push `homebrew-tap`.
 
-### GitHub Actions Release (Preferred)
+### GitHub Actions Release (Preferred for self-use)
 1. Push the release-ready `develop` branch; the runner performs the build and uploads all release assets, so no local build upload is needed.
-2. Ensure Developer ID + notarization secrets and `SPARKLE_PRIVATE_KEY` (or `skip_appcast: true`) and `PUBLIC_REPO_TOKEN` (or `skip_cask: true`) are configured.
-3. Go to **Actions → Release → Run workflow** on `develop` and enter the target version.
+2. Ensure `SPARKLE_PRIVATE_KEY` (or `skip_appcast: true`) and `PUBLIC_REPO_TOKEN` (or `skip_cask: true`) are configured. No Apple Developer account, Developer ID certificate, or notarization secrets are needed.
+3. Go to **Actions → Release → Run workflow** on `develop` and enter the target version. The workflow always builds, ad-hoc signs, and publishes without notarization; the Homebrew cask `postflight` removes quarantine on install.
 
-For unsigned testing without running a release, the existing **Build** workflow publishes a seven-day ad-hoc `AeroSpaceBar-macos-arm64-debug.zip` artifact.
+**Build artifact vs Release**: the **Build** workflow is a separate, temporary test channel. It uploads a seven-day `AeroSpaceBar-macos-arm64-debug.zip` artifact (debug build, `com.rdrkr.AeroSpaceBar.CI`, ad-hoc signed, not notarized) that is not a GitHub Release, is not signed for Sparkle, and does not update the Homebrew tap. The **Release** workflow creates the actual versioned GitHub Release assets consumed by Sparkle and the Homebrew cask.
 
 ### Local Release (Fallback)
 1. Run pre-flight checks:
@@ -97,7 +99,7 @@ For unsigned testing without running a release, the existing **Build** workflow 
    ```bash
    ./Scripts/release.sh --version <version> --ad-hoc --skip-cask
    ```
-   Omit `--ad-hoc` when `Developer ID Application` signing/notarization is configured, and omit `--skip-cask` once `tom-cat-mao/homebrew-tap` exists.
+   Local `release.sh` retains the optional Developer ID modes (`--skip-notarize` or default notarization) when a certificate is available and `--ad-hoc` is omitted; omit `--skip-cask` once `tom-cat-mao/homebrew-tap` exists. The self-use path does not require an Apple Developer account.
 
 ## 7. Rollback
 

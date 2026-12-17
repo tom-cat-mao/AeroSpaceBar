@@ -46,7 +46,12 @@ assert_ok "release.yaml valid YAML" ruby -ryaml -e 'YAML.load_file(ARGV[0])' "$P
 assert_ok "release.yaml restricts job to develop" grep -q "github.ref == 'refs/heads/develop'" "$PROJECT_ROOT/.github/workflows/release.yaml"
 assert_ok "release.yaml has skip_appcast input" grep -q "skip_appcast:" "$PROJECT_ROOT/.github/workflows/release.yaml"
 assert_ok "release.yaml has skip_cask input" grep -q "skip_cask:" "$PROJECT_ROOT/.github/workflows/release.yaml"
-assert_fail "release.yaml must not auto-fallback to --ad-hoc" grep -q -- "--ad-hoc" "$PROJECT_ROOT/.github/workflows/release.yaml"
+assert_ok "release.yaml always passes explicit --ad-hoc to release.sh" grep -q 'RELEASE_ARGS=(--version "${{ github.event.inputs.version }}" --ad-hoc)' "$PROJECT_ROOT/.github/workflows/release.yaml"
+assert_fail "release.yaml must not require Developer ID certificate secrets" grep -q 'CERTIFICATES_P12' "$PROJECT_ROOT/.github/workflows/release.yaml"
+assert_fail "release.yaml must not require notarization secrets" grep -q 'NOTARIZATION_' "$PROJECT_ROOT/.github/workflows/release.yaml"
+assert_fail "release.yaml must not import code signing certificates" grep -q -E 'security (import|create-keychain|find-identity)' "$PROJECT_ROOT/.github/workflows/release.yaml"
+assert_ok "release.yaml validates SPARKLE_PRIVATE_KEY" grep -q 'SPARKLE_PRIVATE_KEY secret is required' "$PROJECT_ROOT/.github/workflows/release.yaml"
+assert_ok "release.yaml validates PUBLIC_REPO_TOKEN" grep -q 'PUBLIC_REPO_TOKEN secret is required' "$PROJECT_ROOT/.github/workflows/release.yaml"
 assert_ok "release.yaml configures shared git identity for main and tap repositories" grep -q 'git config --global user.name "github-actions\[bot\]"' "$PROJECT_ROOT/.github/workflows/release.yaml"
 assert_ok "nested CI homebrew-tap checkout is ignored" grep -q '^/homebrew-tap/$' "$PROJECT_ROOT/.gitignore"
 
@@ -230,6 +235,8 @@ assert_ok "bootstrapped cask has real sha256" \
     grep -qF "  sha256 \"$CASK_SHA\"" "$CASK_FILE"
 assert_ok "bootstrapped cask preserves com.rdrkr.AeroSpaceBar zap paths" \
     grep -qF '~/Library/Application Support/com.rdrkr.AeroSpaceBar' "$CASK_FILE"
+assert_ok "bootstrapped cask postflight removes quarantine" \
+    grep -qF 'args: ["-dr", "com.apple.quarantine"' "$CASK_FILE"
 assert_fail "update-cask.sh fails clearly when tap repository is missing" \
     bash "$SCRIPT_DIR/update-cask.sh" "1.2.3" "$CASK_ZIP" "$TMP_ROOT/missing-tap"
 

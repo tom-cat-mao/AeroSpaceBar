@@ -61,15 +61,15 @@ the menu bar.
 - **Screen Recording permission** (optional): used to capture the wallpaper behind the menu bar.
 
 > [!NOTE]
-> By using AeroSpaceBar, you acknowledge that it's
-> not [notarized](https://developer.apple.com/documentation/security/notarizing_macos_software_before_distribution).
+> AeroSpaceBar CI releases are **ad-hoc signed and not [notarized](https://developer.apple.com/documentation/security/notarizing_macos_software_before_distribution)**.
+> The fork is intended for self-use via Nix + Homebrew, so no Apple Developer account is required.
 >
 > Notarization is a "security" feature by Apple. You send binaries to Apple,
 > and they either approve them or not. In reality, notarization is about
 > building binaries the way Apple likes it.
 >
-> The [Homebrew installation script](https://github.com/tom-cat-mao/homebrew-tap/blob/main/Casks/aerospacebar.rb) is configured to
-> automatically delete the `com.apple.quarantine` attribute, that's why when installed via Homebrew the app should work out of
+> The [Homebrew installation script](https://github.com/tom-cat-mao/homebrew-tap/blob/main/Casks/aerospacebar.rb) is configured with a `postflight` that
+> automatically deletes the `com.apple.quarantine` attribute, that's why when installed via Homebrew the app should work out of
 > the box, without any warnings that "Apple cannot check AeroSpaceBar for malicious software".
 >
 > If you install manually and macOS blocks the app from launching:
@@ -280,7 +280,7 @@ the build fails.
 
 The **Build** workflow (`.github/workflows/build.yaml`) runs on pushes, pull requests, and manual dispatches.
 It builds the full Debug app on a macOS runner with Xcode, without developer certificates or release secrets.
-The existing **Release** workflow is unchanged.
+The **Release** workflow is a separate self-use ad-hoc release channel; a Build artifact is only a temporary test build, not a Release.
 
 1. Push your branch to your fork with GitHub Actions enabled.
 2. Open **Actions → Build** and select the run for your branch.
@@ -330,8 +330,10 @@ fails the app build. Re-test before running `swift package update` on it.
 
 ### Releasing
 
-Releases are automated via `./Scripts/release.sh` or GitHub Actions (see [Docs/fork.md](Docs/fork.md) for CI secret requirements, local `--ad-hoc` Gatekeeper limitations, and Homebrew tap bootstrap). The first release bootstraps `Casks/aerospacebar.rb` automatically in an empty `tom-cat-mao/homebrew-tap` repository.
-GitHub Actions `Release` runs only on `develop` and requires Developer ID + Apple notarization secrets; local self-builds can pass `--ad-hoc` explicitly.
+Releases are automated via `./Scripts/release.sh` or GitHub Actions (see [Docs/fork.md](Docs/fork.md) for CI secret requirements, local `--ad-hoc` Gatekeeper limitations, and Homebrew tap bootstrap). The first release bootstraps `Casks/aerospacebar.rb` automatically in an empty `tom-cat-mao/homebrew-tap` repository; the cask `postflight` removes `com.apple.quarantine` on install.
+CI `Release` runs only on `develop`, **always uses explicit `--ad-hoc` signing, and does not notarize**; it needs no Apple Developer account or Developer ID/notarization secrets. The fork is designed for self-use distribution via Nix + Homebrew.
+
+**Build artifact vs Release**: the **Build** workflow publishes a seven-day `AeroSpaceBar-macos-arm64-debug.zip` artifact (Debug, `com.rdrkr.AeroSpaceBar.CI`, ad-hoc signed, not notarized) for testing only. It is not a GitHub Release, is not Sparkle-signed, and does not update the Homebrew cask; the **Release** workflow produces the versioned GitHub Release assets used by Sparkle and Homebrew.
 
 The app checks for updates via Sparkle at:
 
@@ -374,17 +376,14 @@ EdDSA signatures to ensure authenticity.
 
    Release scripts check macOS Keychain first, then fall back to environment variables.
 
-   **GitHub Secrets (required for CI/CD):**
+   **GitHub Secrets (required for CI/CD unless the matching `skip_*` input is set):**
 
-   | Secret                  | Description                                         |
-   | ----------------------- | --------------------------------------------------- |
-   | `CERTIFICATES_P12`      | Base64-encoded Apple Developer ID certificate (P12) |
-   | `CERTIFICATES_PASSWORD` | Password for the P12 certificate                    |
-   | `NOTARIZATION_APPLE_ID` | Apple Developer account email                       |
-   | `NOTARIZATION_PASSWORD` | App-specific password from appleid.apple.com        |
-   | `NOTARIZATION_TEAM_ID`  | Apple Developer Team ID (10-character code)         |
-   | `SPARKLE_PRIVATE_KEY`   | Sparkle EdDSA private key for signing updates       |
-   | `PUBLIC_REPO_TOKEN`     | Token with write access to `tom-cat-mao/homebrew-tap` |
+   | Secret                | Description                                           |
+   | --------------------- | ----------------------------------------------------- |
+   | `SPARKLE_PRIVATE_KEY` | Sparkle EdDSA private key for signing updates         |
+   | `PUBLIC_REPO_TOKEN`   | Token with write access to `tom-cat-mao/homebrew-tap` |
+
+   No Apple Developer ID or notarization secrets are required; CI releases are ad-hoc signed and unnotarized.
 
 #### Creating a Release
 
@@ -394,7 +393,7 @@ EdDSA signatures to ensure authenticity.
 2. Go to Actions → Release → Run workflow on `develop`.
 3. Enter the version and explicitly choose `skip_appcast` or `skip_cask` only when that distribution channel is intentionally disabled.
 
-The runner performs the clean build, Developer ID signing, notarization, Sparkle signing, release upload, and tap update; no local build upload is required. For unsigned testing, the existing **Build** workflow already uploads a seven-day ad-hoc `AeroSpaceBar-macos-arm64-debug.zip` artifact without using the Release pipeline.
+The runner performs the clean build, explicit ad-hoc signing (no notarization, no Apple Developer secrets), Sparkle signing when enabled, release upload, and tap update; no local build upload is required. For temporary testing, the **Build** workflow uploads a seven-day ad-hoc `AeroSpaceBar-macos-arm64-debug.zip` artifact without creating a Release or updating the tap.
 
 **Local fallback:**
 
@@ -402,7 +401,7 @@ The runner performs the clean build, Developer ID signing, notarization, Sparkle
 ./Scripts/release.sh --version 1.0.1
 ```
 
-This runs the same checks and release steps from the local checkout. Local self-builds can explicitly use `--ad-hoc`; use `--skip-notarize`, `--skip-appcast`, or `--skip-cask` only when the corresponding distribution step is intentionally disabled.
+This runs the same checks and release steps from the local checkout. Local self-builds can explicitly use `--ad-hoc`; local `release.sh` keeps its optional Developer ID modes (`--skip-notarize` or default notarization) for certificate-holding setups. Use `--skip-appcast` or `--skip-cask` only when the corresponding distribution step is intentionally disabled.
 
 **Available Scripts:**
 
@@ -413,7 +412,7 @@ This runs the same checks and release steps from the local checkout. Local self-
 | `build.sh`             | Build app using xcodebuild              |
 | `preflight-check.sh`   | Validate release readiness              |
 | `release.sh`           | Complete automated release workflow     |
-| `sign-and-notarize.sh` | Code signing and Apple notarization     |
+| `sign-and-notarize.sh` | Optional local Developer ID signing/notarization |
 | `create-dmg.sh`        | Create distributable DMG                |
 | `update-appcast.sh`    | Update appcast with new release entry   |
 | `update-cask.sh`       | Update Homebrew cask formula            |

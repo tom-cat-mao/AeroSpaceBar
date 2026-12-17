@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Migrated active distribution, Sparkle feed (`develop/appcast.xml`), release scripts, and workflows to `tom-cat-mao/AeroSpaceBar`
 - Reset `appcast.xml` to an empty fork channel until the first fork release is published
 - Added `--ad-hoc`, `--skip-appcast`, and `--skip-cask` release modes with explicit secret/tap validation, plus `Docs/fork.md`
+- CI Release now always uses explicit ad-hoc signing without notarization; self-use distribution via Nix + Homebrew requires no Apple Developer account or Developer ID/notarization secrets, and the cask postflight removes quarantine
+- Documented the difference between temporary Build artifacts and versioned Release assets
 
 ### Fixed
 
