@@ -10,7 +10,12 @@ on:
         required: true
         type: string
       skip_appcast:
-        description: "Skip Sparkle appcast signing/update (only if SPARKLE_PRIVATE_KEY is not configured)"
+        description: "Skip Sparkle appcast signing/update"
+        required: false
+        type: boolean
+        default: false
+      skip_cask:
+        description: "Skip Homebrew tap/cask update"
         required: false
         type: boolean
         default: false
@@ -18,6 +23,7 @@ on:
 jobs:
   release:
     name: Create Release
+    if: github.ref == 'refs/heads/develop'
     runs-on: macos-26
     permissions:
       contents: write
@@ -41,7 +47,7 @@ jobs:
       - name: Disable dependency Macro validation
         run: defaults write com.apple.dt.Xcode IDESkipMacroFingerprintValidation -bool YES
 
-      - name: Evaluate signing, notarization, and distribution configuration
+      - name: Validate release secrets and inputs
         id: release-config
         env:
           CERTIFICATES_P12: ${{ secrets.CERTIFICATES_P12 }}
@@ -52,61 +58,42 @@ jobs:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
           PUBLIC_REPO_TOKEN: ${{ secrets.PUBLIC_REPO_TOKEN }}
           SKIP_APPCAST_INPUT: ${{ inputs.skip_appcast }}
+          SKIP_CASK_INPUT: ${{ inputs.skip_cask }}
         run: |
-          # 1. Signing certificate check (both or neither; never ignore partial secrets)
-          if [ -n "$CERTIFICATES_P12" ] && [ -n "$CERTIFICATES_PASSWORD" ]; then
-            echo "has_signing_cert=true" >> "$GITHUB_OUTPUT"
-            HAS_SIGNING_CERT=true
-          elif [ -z "$CERTIFICATES_P12" ] && [ -z "$CERTIFICATES_PASSWORD" ]; then
-            echo "has_signing_cert=false" >> "$GITHUB_OUTPUT"
-            HAS_SIGNING_CERT=false
-            echo "::notice::CERTIFICATES_P12/CERTIFICATES_PASSWORD not set; building ad-hoc signed release."
-          else
-            echo "::error::Partial signing secret configuration: both CERTIFICATES_P12 and CERTIFICATES_PASSWORD must be set together."
+          # 1. Public CI releases require Developer ID signing + Apple notarization.
+          if [ -z "$CERTIFICATES_P12" ] || [ -z "$CERTIFICATES_PASSWORD" ]; then
+            echo "::error::CERTIFICATES_P12 and CERTIFICATES_PASSWORD are required for CI releases (no automatic ad-hoc fallback)."
             exit 1
           fi
 
-          # 2. Notarization check (all three or none; requires signing cert)
-          NOTARY_SET=0
-          [ -n "$NOTARIZATION_APPLE_ID" ] && NOTARY_SET=$((NOTARY_SET + 1))
-          [ -n "$NOTARIZATION_PASSWORD" ] && NOTARY_SET=$((NOTARY_SET + 1))
-          [ -n "$NOTARIZATION_TEAM_ID" ] && NOTARY_SET=$((NOTARY_SET + 1))
-
-          if [ "$NOTARY_SET" -eq 3 ]; then
-            if [ "$HAS_SIGNING_CERT" != "true" ]; then
-              echo "::error::Notarization secrets are set, but CERTIFICATES_P12/CERTIFICATES_PASSWORD are missing."
-              exit 1
-            fi
-            echo "has_notarization=true" >> "$GITHUB_OUTPUT"
-          elif [ "$NOTARY_SET" -eq 0 ]; then
-            echo "has_notarization=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Notarization secrets not set; skipping Apple notarization."
-          else
-            echo "::error::Partial notarization configuration: NOTARIZATION_APPLE_ID, NOTARIZATION_PASSWORD, and NOTARIZATION_TEAM_ID must all be set together."
+          if [ -z "$NOTARIZATION_APPLE_ID" ] || [ -z "$NOTARIZATION_PASSWORD" ] || [ -z "$NOTARIZATION_TEAM_ID" ]; then
+            echo "::error::NOTARIZATION_APPLE_ID, NOTARIZATION_PASSWORD, and NOTARIZATION_TEAM_ID are required for CI releases."
             exit 1
           fi
 
-          # 3. Sparkle key check
-          if [ -n "$SPARKLE_PRIVATE_KEY" ]; then
-            echo "skip_appcast=false" >> "$GITHUB_OUTPUT"
-          elif [ "$SKIP_APPCAST_INPUT" = "true" ]; then
+          # 2. Explicit skip_appcast handling
+          if [ "$SKIP_APPCAST_INPUT" = "true" ]; then
             echo "skip_appcast=true" >> "$GITHUB_OUTPUT"
-            echo "::warning::SPARKLE_PRIVATE_KEY not set and skip_appcast=true; appcast.xml will not be updated."
+            echo "::warning::skip_appcast=true; appcast.xml will not be updated."
+          elif [ -n "$SPARKLE_PRIVATE_KEY" ]; then
+            echo "skip_appcast=false" >> "$GITHUB_OUTPUT"
           else
-            echo "::error::SPARKLE_PRIVATE_KEY secret is required to sign Sparkle updates (or pass skip_appcast=true)."
+            echo "::error::SPARKLE_PRIVATE_KEY secret is required unless skip_appcast=true."
             exit 1
           fi
 
-          # 4. Homebrew tap token check
-          if [ -n "$PUBLIC_REPO_TOKEN" ]; then
-            echo "has_tap_token=true" >> "$GITHUB_OUTPUT"
+          # 3. Explicit skip_cask handling
+          if [ "$SKIP_CASK_INPUT" = "true" ]; then
+            echo "skip_cask=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::skip_cask=true; tom-cat-mao/homebrew-tap will not be updated."
+          elif [ -n "$PUBLIC_REPO_TOKEN" ]; then
+            echo "skip_cask=false" >> "$GITHUB_OUTPUT"
           else
-            echo "has_tap_token=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::PUBLIC_REPO_TOKEN not set; skipping tom-cat-mao/homebrew-tap checkout and cask update."
+            echo "::error::PUBLIC_REPO_TOKEN secret is required to update tom-cat-mao/homebrew-tap unless skip_cask=true."
+            exit 1
           fi
 
       - name: Import code signing certificates
-        if: steps.release-config.outputs.has_signing_cert == 'true'
         env:
           CERTIFICATES_P12: ${{ secrets.CERTIFICATES_P12 }}
           CERTIFICATES_PASSWORD: ${{ secrets.CERTIFICATES_PASSWORD }}
@@ -128,19 +115,17 @@ jobs:
           security list-keychain -d user -s "$KEYCHAIN_PATH"
           security default-keychain -s "$KEYCHAIN_PATH"
 
-          # Report what was actually imported, and fail here rather than midway
-          # through the release if the keychain has no usable signing identity.
           echo "Signing identities available after import:"
           security find-identity -v -p codesigning
-          if security find-identity -v -p codesigning | grep -q "0 valid identities found"; then
+          if ! security find-identity -v -p codesigning | grep -q "Developer ID Application"; then
             echo "All identities, including invalid/expired ones:"
             security find-identity -p codesigning || true
-            echo "::error::CERTIFICATES_P12 imported no *valid* signing identity. If the certificate appears above but not in the valid list, it has expired - re-export the current identity from Keychain Access and update the CERTIFICATES_P12 secret."
+            echo "::error::CERTIFICATES_P12 imported no valid 'Developer ID Application' identity."
             exit 1
           fi
 
       - name: Checkout homebrew-tap repo
-        if: steps.release-config.outputs.has_tap_token == 'true'
+        if: steps.release-config.outputs.skip_cask != 'true'
         uses: actions/checkout@v6
         with:
           repository: tom-cat-mao/homebrew-tap
@@ -151,32 +136,22 @@ jobs:
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # release.sh prefers this for cross-repo work (homebrew-tap);
-          # GITHUB_TOKEN is scoped to this repository only.
           PUBLIC_REPO_TOKEN: ${{ secrets.PUBLIC_REPO_TOKEN }}
           HOMEBREW_TAP_PATH: homebrew-tap
           NOTARIZATION_APPLE_ID: ${{ secrets.NOTARIZATION_APPLE_ID }}
           NOTARIZATION_PASSWORD: ${{ secrets.NOTARIZATION_PASSWORD }}
           NOTARIZATION_TEAM_ID: ${{ secrets.NOTARIZATION_TEAM_ID }}
-          HAS_SIGNING_CERT: ${{ steps.release-config.outputs.has_signing_cert }}
-          HAS_NOTARIZATION: ${{ steps.release-config.outputs.has_notarization }}
           SKIP_APPCAST: ${{ steps.release-config.outputs.skip_appcast }}
-          HAS_TAP_TOKEN: ${{ steps.release-config.outputs.has_tap_token }}
+          SKIP_CASK: ${{ steps.release-config.outputs.skip_cask }}
         run: |
           chmod +x ./Scripts/release.sh
           RELEASE_ARGS=(--version "${{ github.event.inputs.version }}")
-
-          if [ "$HAS_SIGNING_CERT" != "true" ]; then
-            RELEASE_ARGS+=(--ad-hoc)
-          elif [ "$HAS_NOTARIZATION" != "true" ]; then
-            RELEASE_ARGS+=(--skip-notarize)
-          fi
 
           if [ "$SKIP_APPCAST" = "true" ]; then
             RELEASE_ARGS+=(--skip-appcast)
           fi
 
-          if [ "$HAS_TAP_TOKEN" != "true" ]; then
+          if [ "$SKIP_CASK" = "true" ]; then
             RELEASE_ARGS+=(--skip-cask)
           fi
 

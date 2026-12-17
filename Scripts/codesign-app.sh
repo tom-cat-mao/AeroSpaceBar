@@ -82,22 +82,14 @@ fi
 
 # Auto-detect signing identity if not provided
 #
-# "Developer ID Application" is preferred because that is what distribution
-# builds are signed with, and it is the certificate CI imports from the
-# CERTIFICATES_P12 secret. "Apple Development" is only a fallback so that a
-# local build still works on a machine that has just a development certificate.
+# Release builds require "Developer ID Application" (never fall back to
+# "Apple Development"); use --ad-hoc for local unsigned self-builds.
 if [ -z "$SIGNING_IDENTITY" ]; then
     AVAILABLE_IDENTITIES=$(security find-identity -v -p codesigning)
-
-    for CERTIFICATE_TYPE in "Developer ID Application" "Apple Development"; do
-        SIGNING_IDENTITY=$(echo "$AVAILABLE_IDENTITIES" | grep "$CERTIFICATE_TYPE" | head -n 1 | sed 's/.*"\(.*\)"/\1/')
-        if [ -n "$SIGNING_IDENTITY" ]; then
-            break
-        fi
-    done
+    SIGNING_IDENTITY=$(echo "$AVAILABLE_IDENTITIES" | grep "Developer ID Application" | head -n 1 | sed 's/.*"\(.*\)"/\1/')
 
     if [ -z "$SIGNING_IDENTITY" ]; then
-        echo -e "${RED}Error: No 'Developer ID Application' or 'Apple Development' certificate found${NC}" >&2
+        echo -e "${RED}Error: No 'Developer ID Application' certificate found (use --ad-hoc for local unsigned builds)${NC}" >&2
         echo -e "${YELLOW}Identities visible to this process:${NC}" >&2
         echo "$AVAILABLE_IDENTITIES" >&2
         exit 1

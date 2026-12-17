@@ -120,78 +120,115 @@ fi
             continue
         fi
 
-        # Download ZIP to get size and signature
-        TEMP_ZIP=$(mktemp)
-        # shellcheck disable=SC2064
-        trap "rm -f $TEMP_ZIP" EXIT
+        # Download ZIP to get size, build number, and signature
+        WORK_DIR=$(mktemp -d)
+        TEMP_ZIP="$WORK_DIR/$ZIP_NAME"
 
-        if gh release download "$TAG" --repo "$PUBLIC_REPO" --pattern "*.zip" --output "$TEMP_ZIP" 2>/dev/null; then
-            ZIP_SIZE=$(stat -f%z "$TEMP_ZIP" 2>/dev/null || stat -c%s "$TEMP_ZIP" 2>/dev/null || echo "0")
-
-            # Try to get signature from release notes or generate placeholder
-            SIGNATURE=$(echo "$BODY" | grep -o 'sparkle:edSignature="[^"]*"' | sed 's/sparkle:edSignature="//;s/"$//' || echo "")
-
-            if [ -z "$SIGNATURE" ]; then
-                # Try to sign if Sparkle tools are available
-                # Get Sparkle private key from keychain or environment
-                SPARKLE_KEY=""
-                if SPARKLE_KEY=$(security find-generic-password -l "Private key for signing Sparkle updates" -w 2>/dev/null); then
-                    :
-                elif SPARKLE_KEY=$(security find-generic-password -s "sparkle-private-key" -w 2>/dev/null); then
-                    :
-                elif SPARKLE_KEY=$(security find-generic-password -s "SPARKLE_PRIVATE_KEY" -w 2>/dev/null); then
-                    :
-                elif [ -n "${SPARKLE_PRIVATE_KEY:-}" ]; then
-                    SPARKLE_KEY="$SPARKLE_PRIVATE_KEY"
-                fi
-
-                # Find sign_update tool
-                SIGN_UPDATE=""
-                if [ -f "$PROJECT_ROOT/build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update" ]; then
-                    SIGN_UPDATE="$PROJECT_ROOT/build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
-                elif command -v sign_update >/dev/null 2>&1; then
-                    SIGN_UPDATE=$(command -v sign_update)
-                fi
-
-                if [ -n "$SIGN_UPDATE" ] && [ -n "$SPARKLE_KEY" ]; then
-                    KEY_FILE=$(mktemp)
-                    echo "$SPARKLE_KEY" > "$KEY_FILE"
-                    SIGNATURE=$("$SIGN_UPDATE" "$TEMP_ZIP" -f "$KEY_FILE" 2>/dev/null || echo "")
-                    rm -f "$KEY_FILE"
-                fi
-            fi
-
-            # Format pub date for RSS
-            RFC_DATE=$(date -ju -f "%Y-%m-%dT%H:%M:%SZ" "$PUB_DATE" "+%a, %d %b %Y %H:%M:%S %z" 2>/dev/null || echo "$PUB_DATE")
-
-            # Extract build number from version (assuming format like "1.0.0" -> build "100")
-            # shellcheck disable=SC2018
-            BUILD_NUMBER=$(echo "$VERSION" | tr -d '.-' | tr -d 'a-z')
-
-            # Output item
-            echo '        <item>'
-            echo "            <title>Version $VERSION</title>"
-            echo "            <link>https://github.com/tom-cat-mao/AeroSpaceBar/releases/tag/$TAG</link>"
-            echo "            <pubDate>$RFC_DATE</pubDate>"
-            echo "            <sparkle:version>$BUILD_NUMBER</sparkle:version>"
-            echo "            <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>"
-            echo '            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>'
-            echo '            <description>'
-            echo '                <![CDATA['
-            # shellcheck disable=SC2001
-            echo "$BODY" | sed 's/^/                    /'
-            echo '                ]]>'
-            echo '            </description>'
-            echo "            <enclosure"
-            echo "                url=\"https://github.com/tom-cat-mao/AeroSpaceBar/releases/download/$TAG/$ZIP_NAME\""
-            echo '                type="application/octet-stream"'
-            if [ -n "$SIGNATURE" ]; then
-                echo "                sparkle:edSignature=\"$SIGNATURE\""
-            fi
-            echo "                length=\"$ZIP_SIZE\" />"
-            echo '        </item>'
-            echo ''
+        if ! gh release download "$TAG" --repo "$PUBLIC_REPO" --pattern "*.zip" --output "$TEMP_ZIP"; then
+            echo -e "${RED}Error: Failed to download ZIP asset for release $TAG${NC}" >&2
+            rm -rf "$WORK_DIR"
+            exit 1
         fi
+
+        ZIP_SIZE=$(stat -f%z "$TEMP_ZIP" 2>/dev/null || stat -c%s "$TEMP_ZIP" 2>/dev/null || echo "0")
+
+        # Read CFBundleVersion from the app bundle inside the ZIP
+        UNZIP_DIR="$WORK_DIR/extracted"
+        mkdir -p "$UNZIP_DIR"
+        if ! unzip -q "$TEMP_ZIP" -d "$UNZIP_DIR"; then
+            echo -e "${RED}Error: Failed to extract $ZIP_NAME for release $TAG${NC}" >&2
+            rm -rf "$WORK_DIR"
+            exit 1
+        fi
+        APP_PLIST=$(find "$UNZIP_DIR" -maxdepth 4 -path "*.app/Contents/Info.plist" -print -quit)
+        if [ -z "$APP_PLIST" ] || [ ! -f "$APP_PLIST" ]; then
+            echo -e "${RED}Error: Could not find .app/Contents/Info.plist inside $ZIP_NAME for release $TAG${NC}" >&2
+            rm -rf "$WORK_DIR"
+            exit 1
+        fi
+        BUILD_NUMBER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PLIST" 2>/dev/null || echo "")
+        if [[ ! "$BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo -e "${RED}Error: Invalid or missing CFBundleVersion ('$BUILD_NUMBER') in $APP_PLIST${NC}" >&2
+            rm -rf "$WORK_DIR"
+            exit 1
+        fi
+
+        # Try to get signature from release notes or sign with Sparkle tools
+        SIGNATURE=$(echo "$BODY" | grep -o 'sparkle:edSignature="[^"]*"' | sed 's/sparkle:edSignature="//;s/"$//' || echo "")
+
+        if [ -z "$SIGNATURE" ]; then
+            SPARKLE_KEY=""
+            if SPARKLE_KEY=$(security find-generic-password -l "Private key for signing Sparkle updates" -w 2>/dev/null); then
+                :
+            elif SPARKLE_KEY=$(security find-generic-password -s "sparkle-private-key" -w 2>/dev/null); then
+                :
+            elif SPARKLE_KEY=$(security find-generic-password -s "SPARKLE_PRIVATE_KEY" -w 2>/dev/null); then
+                :
+            elif [ -n "${SPARKLE_PRIVATE_KEY:-}" ]; then
+                SPARKLE_KEY="$SPARKLE_PRIVATE_KEY"
+            fi
+
+            if [ -z "$SPARKLE_KEY" ]; then
+                echo -e "${RED}Error: Sparkle private key not found; cannot sign release $TAG${NC}" >&2
+                rm -rf "$WORK_DIR"
+                exit 1
+            fi
+
+            # Find sign_update tool
+            SIGN_UPDATE=""
+            if [ -f "$PROJECT_ROOT/build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update" ]; then
+                SIGN_UPDATE="$PROJECT_ROOT/build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
+            elif command -v sign_update >/dev/null 2>&1; then
+                SIGN_UPDATE=$(command -v sign_update)
+            fi
+
+            if [ -z "$SIGN_UPDATE" ]; then
+                echo -e "${RED}Error: sign_update not found; cannot sign release $TAG${NC}" >&2
+                rm -rf "$WORK_DIR"
+                exit 1
+            fi
+
+            KEY_FILE="$WORK_DIR/sparkle.key"
+            printf '%s\n' "$SPARKLE_KEY" > "$KEY_FILE"
+            SIGN_OUTPUT=$("$SIGN_UPDATE" "$TEMP_ZIP" -f "$KEY_FILE") || {
+                echo -e "${RED}Error: sign_update failed for release $TAG${NC}" >&2
+                rm -rf "$WORK_DIR"
+                exit 1
+            }
+            SIGNATURE=$(echo "$SIGN_OUTPUT" | grep -o 'sparkle:edSignature="[^"]*"' | sed 's/sparkle:edSignature="//;s/"$//' || echo "")
+            if [ -z "$SIGNATURE" ]; then
+                echo -e "${RED}Error: sign_update did not return sparkle:edSignature for release $TAG${NC}" >&2
+                rm -rf "$WORK_DIR"
+                exit 1
+            fi
+        fi
+
+        rm -rf "$WORK_DIR"
+
+        # Format pub date for RSS
+        RFC_DATE=$(date -ju -f "%Y-%m-%dT%H:%M:%SZ" "$PUB_DATE" "+%a, %d %b %Y %H:%M:%S %z" 2>/dev/null || echo "$PUB_DATE")
+
+        # Output item
+        echo '        <item>'
+        echo "            <title>Version $VERSION</title>"
+        echo "            <link>https://github.com/tom-cat-mao/AeroSpaceBar/releases/tag/$TAG</link>"
+        echo "            <pubDate>$RFC_DATE</pubDate>"
+        echo "            <sparkle:version>$BUILD_NUMBER</sparkle:version>"
+        echo "            <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>"
+        echo '            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>'
+        echo '            <description>'
+        echo '                <![CDATA['
+        # shellcheck disable=SC2001
+        echo "$BODY" | sed 's/^/                    /'
+        echo '                ]]>'
+        echo '            </description>'
+        echo "            <enclosure"
+        echo "                url=\"https://github.com/tom-cat-mao/AeroSpaceBar/releases/download/$TAG/$ZIP_NAME\""
+        echo '                type="application/octet-stream"'
+        echo "                sparkle:edSignature=\"$SIGNATURE\""
+        echo "                length=\"$ZIP_SIZE\" />"
+        echo '        </item>'
+        echo ''
     done
 
     echo '    </channel>'

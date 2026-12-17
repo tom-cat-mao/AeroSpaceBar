@@ -37,20 +37,23 @@ When resolving merge conflicts, keep the fork's values in:
 - **Public Key (`SUPublicEDKey`)**: A dedicated key pair has been generated with Sparkle's `generate_keys` tool. The public key is stored in `AeroSpaceBar/Info.plist`; never fabricate keys or signatures.
 - **Private Key Storage**:
   - **Local**: macOS Keychain item labeled `Private key for signing Sparkle updates` (or service `sparkle-private-key`), or `SPARKLE_PRIVATE_KEY` env var.
-  - **GitHub Actions**: `SPARKLE_PRIVATE_KEY` repository secret.
+  - **GitHub Actions**: `SPARKLE_PRIVATE_KEY` repository secret is already configured in `tom-cat-mao/AeroSpaceBar`.
 
 ## 4. Code Signing & Notarization Modes
 
-`.github/workflows/release.yaml` and `Scripts/release.sh` support three signing modes without silently ignoring partial/invalid secrets:
+`Scripts/codesign-app.sh` and `Scripts/preflight-check.sh` strictly require a `Developer ID Application` certificate for non-ad-hoc releases (no `Apple Development` fallback).
 
-1. **Full Developer ID + Notarization**:
-   - Requires `CERTIFICATES_P12`, `CERTIFICATES_PASSWORD`, `NOTARIZATION_APPLE_ID`, `NOTARIZATION_PASSWORD`, and `NOTARIZATION_TEAM_ID`.
-2. **Developer ID without Notarization** (`--skip-notarize`):
-   - Requires `CERTIFICATES_P12` and `CERTIFICATES_PASSWORD` (no notarization secrets).
-3. **Ad-hoc / Unsigned Self-Built Release** (`--ad-hoc`):
-   - Used automatically in `.github/workflows/release.yaml` when neither `CERTIFICATES_P12` nor `CERTIFICATES_PASSWORD` is configured.
+1. **CI Release (`.github/workflows/release.yaml`)**:
+   - Restricted to `refs/heads/develop`.
+   - **Requires** Developer ID + Apple notarization secrets (`CERTIFICATES_P12`, `CERTIFICATES_PASSWORD`, `NOTARIZATION_APPLE_ID`, `NOTARIZATION_PASSWORD`, `NOTARIZATION_TEAM_ID`). Missing secrets fail immediately; CI never silently falls back to ad-hoc public releases.
+   - `skip_appcast` and `skip_cask` are explicit `workflow_dispatch` inputs (both default to `false`).
+   - Current repository secret status: `SPARKLE_PRIVATE_KEY` is configured; Developer ID / notarization secrets and `PUBLIC_REPO_TOKEN` are not yet configured.
+2. **Local Developer ID without Notarization** (`./Scripts/release.sh --skip-notarize`):
+   - Requires `Developer ID Application` certificate in Keychain.
+3. **Local Ad-hoc / Unsigned Self-Built Release** (`./Scripts/release.sh --ad-hoc`):
+   - Explicitly opted-in for local builds when no Developer ID certificate is available.
    - Signs the app bundle and embedded Sparkle frameworks/XPC services with `-` (ad-hoc identity) and skips notarization.
-   - Partial secret configurations (e.g., `CERTIFICATES_P12` without `CERTIFICATES_PASSWORD`, or partial `NOTARIZATION_*` vars) fail immediately with an explicit error.
+   - **Gatekeeper limitation**: Ad-hoc / unnotarized builds do not pass macOS Gatekeeper automatically; recipients must right-click → Open, approve in System Settings → Privacy & Security, or run `xattr -dr com.apple.quarantine "/Applications/AeroSpaceBar.app"`.
 
 ## 5. Homebrew Tap Prerequisites (`tom-cat-mao/homebrew-tap`)
 
@@ -66,6 +69,16 @@ Until `tom-cat-mao/homebrew-tap` exists, run `./Scripts/release.sh --skip-cask` 
 
 ## 6. Release Procedure
 
+### Release Prerequisites & Order
+`preflight-check.sh` and `release.sh` enforce a clean git working tree (uncommitted/untracked changes must not be released), branch `develop`, `origin` pointing to `tom-cat-mao/AeroSpaceBar`, `SUFeedURL` pointing to `develop/appcast.xml`, a 32-byte base64 `SUPublicEDKey`, and `generate-changelog.sh` compatibility with macOS `/bin/bash`.
+
+`release.sh` executes in safe order so failed builds or signatures never leave a public release:
+1. Pre-flight checks → build → sign/notarize → package `.zip` (plus `.dmg` when `--dmg` is set).
+2. Update and strictly verify `appcast.xml` (`verify-appcast.sh`), then commit locally.
+3. Update `homebrew-tap` cask locally (unless `--skip-cask`).
+4. Create local tag `v<version>`, push `develop` and `v<version>` to `origin`.
+5. Create a **draft** GitHub Release with assets, then publish (`--draft=false`) and push `homebrew-tap`.
+
 ### Local Release
 1. Run pre-flight checks:
    ```bash
@@ -79,10 +92,10 @@ Until `tom-cat-mao/homebrew-tap` exists, run `./Scripts/release.sh --skip-cask` 
    ```bash
    ./Scripts/release.sh --version <version> --ad-hoc --skip-cask
    ```
-   Omit `--ad-hoc` when Developer ID signing/notarization is configured, and omit `--skip-cask` once `tom-cat-mao/homebrew-tap` exists.
+   Omit `--ad-hoc` when `Developer ID Application` signing/notarization is configured, and omit `--skip-cask` once `tom-cat-mao/homebrew-tap` exists.
 
 ### GitHub Actions Release
-1. Ensure `SPARKLE_PRIVATE_KEY` is configured in repository secrets (or pass `skip_appcast: true` on dispatch).
+1. Ensure Developer ID + notarization secrets and `SPARKLE_PRIVATE_KEY` (or `skip_appcast: true`) and `PUBLIC_REPO_TOKEN` (or `skip_cask: true`) are configured.
 2. Go to **Actions → Release → Run workflow** on `develop` and enter the target version.
 
 ## 7. Rollback

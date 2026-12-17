@@ -93,11 +93,17 @@ if [ -z "$SPARKLE_KEY" ]; then
   exit 1
 fi
 
+KEY_FILE=""
+TEMP_ITEM_FILE=""
+cleanup() {
+    [ -n "$KEY_FILE" ] && rm -f "$KEY_FILE"
+    [ -n "$TEMP_ITEM_FILE" ] && rm -f "$TEMP_ITEM_FILE"
+}
+trap cleanup EXIT
+
 # Create temporary key file
 KEY_FILE=$(mktemp)
-# shellcheck disable=SC2064
-trap "rm -f $KEY_FILE" EXIT
-echo "$SPARKLE_KEY" > "$KEY_FILE"
+printf '%s\n' "$SPARKLE_KEY" > "$KEY_FILE"
 
 # Find sign_update tool (check build artifacts first)
 SIGN_UPDATE=""
@@ -109,18 +115,21 @@ fi
 
 # Sign with Sparkle tools
 if [ -z "$SIGN_UPDATE" ]; then
-  echo -e "${YELLOW}⚠ sign_update not found in build artifacts or PATH${NC}"
-  echo -e "${YELLOW}  Expected: $PROJECT_ROOT/build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update${NC}"
+  echo -e "${RED}Error: sign_update not found in build artifacts or PATH${NC}" >&2
+  echo -e "${YELLOW}  Expected: $PROJECT_ROOT/build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update${NC}" >&2
   exit 1
 fi
 
-SIGNATURE=$("$SIGN_UPDATE" "$DISTRIBUTION_PATH" -f "$KEY_FILE" 2>/dev/null || echo "")
-if [ -n "$SIGNATURE" ]; then
-    echo -e "${GREEN}✓ Signature generated${NC}"
-else
-    echo -e "${YELLOW}⚠ Failed to generate signature${NC}"
+if ! SIGNATURE=$("$SIGN_UPDATE" "$DISTRIBUTION_PATH" -f "$KEY_FILE"); then
+    echo -e "${RED}Error: sign_update failed${NC}" >&2
     exit 1
 fi
+
+if [ -z "$SIGNATURE" ] || [[ "$SIGNATURE" != *"sparkle:edSignature="* ]]; then
+    echo -e "${RED}Error: sign_update did not produce a valid sparkle:edSignature${NC}" >&2
+    exit 1
+fi
+echo -e "${GREEN}✓ Signature generated${NC}"
 
 # Get current date in RFC 2822 format
 PUB_DATE=$(date -R)
@@ -175,8 +184,6 @@ if [ -f "$APPCAST_PATH" ]; then
 
     # Create temp file with new item
     TEMP_ITEM_FILE=$(mktemp)
-    # shellcheck disable=SC2064
-    trap "rm -f $TEMP_ITEM_FILE" EXIT
     echo "$NEW_ITEM" > "$TEMP_ITEM_FILE"
 
     # Insert new item after <language>en</language> line using sed

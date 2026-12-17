@@ -120,40 +120,49 @@ echo "" >&2
 # Get current date
 RELEASE_DATE=$(date +"%Y-%m-%d")
 
-# Categorize commits
-declare -A COMMITS
-COMMITS[Added]=""
-COMMITS[Changed]=""
-COMMITS[Fixed]=""
-COMMITS[Security]=""
-COMMITS[Performance]=""
-COMMITS[Documentation]=""
-COMMITS[Other]=""
+# Categorize commits (bash 3.2 compatible; no associative arrays)
+COMMITS_ADDED=""
+COMMITS_CHANGED=""
+COMMITS_FIXED=""
+COMMITS_SECURITY=""
+COMMITS_PERFORMANCE=""
+COMMITS_DOCUMENTATION=""
+COMMITS_OTHER=""
+
+RE_FEAT='^feat :: (.+)$'
+RE_FIX='^fix :: (.+)$'
+RE_SECURITY='^security :: (.+)$'
+RE_PERF='^perf :: (.+)$'
+RE_DOCS='^docs :: (.+)$'
+RE_CHANGED='^(refactor|chore|test|improv|remove) :: (.+)$'
+RE_MERGE='^Merge'
+RE_VERSION_BUMP='^(chore|bump).*version'
+RE_TAG_PREFIX='^v[0-9]'
 
 # Parse git log
-while IFS= read -r commit; do
+while IFS= read -r commit || [ -n "$commit" ]; do
     # Skip empty lines
     [ -z "$commit" ] && continue
 
     # Parse commit message
-    if [[ "$commit" =~ ^feat\ ::\ (.+)$ ]]; then
-        COMMITS[Added]+="- ${BASH_REMATCH[1]}\n"
-    elif [[ "$commit" =~ ^fix\ ::\ (.+)$ ]]; then
-        COMMITS[Fixed]+="- ${BASH_REMATCH[1]}\n"
-    elif [[ "$commit" =~ ^security\ ::\ (.+)$ ]]; then
-        COMMITS[Security]+="- ${BASH_REMATCH[1]}\n"
-    elif [[ "$commit" =~ ^perf\ ::\ (.+)$ ]]; then
-        COMMITS[Performance]+="- ${BASH_REMATCH[1]}\n"
-    elif [[ "$commit" =~ ^docs\ ::\ (.+)$ ]]; then
-        COMMITS[Documentation]+="- ${BASH_REMATCH[1]}\n"
-    elif [[ "$commit" =~ ^(refactor|chore|test|improv|remove)\ ::\ (.+)$ ]]; then
-        COMMITS[Changed]+="- ${BASH_REMATCH[2]}\n"
+    if [[ "$commit" =~ $RE_FEAT ]]; then
+        COMMITS_ADDED+="- ${BASH_REMATCH[1]}"$'\n'
+    elif [[ "$commit" =~ $RE_FIX ]]; then
+        COMMITS_FIXED+="- ${BASH_REMATCH[1]}"$'\n'
+    elif [[ "$commit" =~ $RE_SECURITY ]]; then
+        COMMITS_SECURITY+="- ${BASH_REMATCH[1]}"$'\n'
+    elif [[ "$commit" =~ $RE_PERF ]]; then
+        COMMITS_PERFORMANCE+="- ${BASH_REMATCH[1]}"$'\n'
+    elif [[ "$commit" =~ $RE_DOCS ]]; then
+        COMMITS_DOCUMENTATION+="- ${BASH_REMATCH[1]}"$'\n'
+    elif [[ "$commit" =~ $RE_CHANGED ]]; then
+        COMMITS_CHANGED+="- ${BASH_REMATCH[2]}"$'\n'
     else
         # Skip merge commits and version bumps
-        if [[ ! "$commit" =~ ^Merge ]] && \
-           [[ ! "$commit" =~ ^(chore|bump).*version ]] && \
-           [[ ! "$commit" =~ ^v[0-9] ]]; then
-            COMMITS[Other]+="- $commit\n"
+        if [[ ! "$commit" =~ $RE_MERGE ]] && \
+           [[ ! "$commit" =~ $RE_VERSION_BUMP ]] && \
+           [[ ! "$commit" =~ $RE_TAG_PREFIX ]]; then
+            COMMITS_OTHER+="- $commit"$'\n'
         fi
     fi
 done < <(git log --pretty=format:"%s" "$FROM_REF..$TO_REF")
@@ -164,52 +173,52 @@ done < <(git log --pretty=format:"%s" "$FROM_REF..$TO_REF")
     echo ""
 
     # Added
-    if [ -n "${COMMITS[Added]}" ]; then
+    if [ -n "$COMMITS_ADDED" ]; then
         echo "### Added"
         echo ""
-        echo -e "${COMMITS[Added]}"
+        printf '%s\n' "$COMMITS_ADDED"
     fi
 
     # Changed
-    if [ -n "${COMMITS[Changed]}" ]; then
+    if [ -n "$COMMITS_CHANGED" ]; then
         echo "### Changed"
         echo ""
-        echo -e "${COMMITS[Changed]}"
+        printf '%s\n' "$COMMITS_CHANGED"
     fi
 
     # Fixed
-    if [ -n "${COMMITS[Fixed]}" ]; then
+    if [ -n "$COMMITS_FIXED" ]; then
         echo "### Fixed"
         echo ""
-        echo -e "${COMMITS[Fixed]}"
+        printf '%s\n' "$COMMITS_FIXED"
     fi
 
     # Performance
-    if [ -n "${COMMITS[Performance]}" ]; then
+    if [ -n "$COMMITS_PERFORMANCE" ]; then
         echo "### Performance"
         echo ""
-        echo -e "${COMMITS[Performance]}"
+        printf '%s\n' "$COMMITS_PERFORMANCE"
     fi
 
     # Security
-    if [ -n "${COMMITS[Security]}" ]; then
+    if [ -n "$COMMITS_SECURITY" ]; then
         echo "### Security"
         echo ""
-        echo -e "${COMMITS[Security]}"
+        printf '%s\n' "$COMMITS_SECURITY"
     fi
 
     # Documentation
-    if [ -n "${COMMITS[Documentation]}" ]; then
+    if [ -n "$COMMITS_DOCUMENTATION" ]; then
         echo "### Documentation"
         echo ""
-        echo -e "${COMMITS[Documentation]}"
+        printf '%s\n' "$COMMITS_DOCUMENTATION"
     fi
 
     # Other
-    if [ -n "${COMMITS[Other]}" ]; then
+    if [ -n "$COMMITS_OTHER" ]; then
         echo "### Other"
         echo ""
-        echo -e "${COMMITS[Other]}"
+        printf '%s\n' "$COMMITS_OTHER"
     fi
 
 } > "${OUTPUT_FILE:-/dev/stdout}"

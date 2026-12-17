@@ -329,8 +329,8 @@ fails the app build. Re-test before running `swift package update` on it.
 
 ### Releasing
 
-Releases are automated via `./Scripts/release.sh` or GitHub Actions (see [Docs/fork.md](Docs/fork.md) for fork
-signing modes, ad-hoc releases, and Homebrew tap prerequisites).
+Releases are automated via `./Scripts/release.sh` or GitHub Actions (see [Docs/fork.md](Docs/fork.md) for CI secret requirements, local `--ad-hoc` Gatekeeper limitations, and Homebrew tap prerequisites).
+GitHub Actions `Release` runs only on `develop` and requires Developer ID + Apple notarization secrets; local self-builds can pass `--ad-hoc` explicitly.
 
 The app checks for updates via Sparkle at:
 

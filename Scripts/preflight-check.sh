@@ -16,7 +16,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 AD_HOC=false
+SKIP_APPCAST=false
 SKIP_CASK=false
+EXPECTED_FEED_URL="https://raw.githubusercontent.com/tom-cat-mao/AeroSpaceBar/develop/appcast.xml"
+EXPECTED_REPO="tom-cat-mao/AeroSpaceBar"
 HOMEBREW_TAP_REPO="tom-cat-mao/homebrew-tap"
 HOMEBREW_TAP_PATH="${HOMEBREW_TAP_PATH:-$PROJECT_ROOT/../homebrew-tap}"
 if [[ "$HOMEBREW_TAP_PATH" != /* ]]; then
@@ -29,12 +32,16 @@ while [[ $# -gt 0 ]]; do
             AD_HOC=true
             shift
             ;;
+        --skip-appcast)
+            SKIP_APPCAST=true
+            shift
+            ;;
         --skip-cask)
             SKIP_CASK=true
             shift
             ;;
         -h|--help)
-            echo "Usage: $(basename "$0") [--ad-hoc] [--skip-cask]"
+            echo "Usage: $(basename "$0") [--ad-hoc] [--skip-appcast] [--skip-cask]"
             exit 0
             ;;
         *)
@@ -70,23 +77,29 @@ echo -e "${BLUE}Pre-Release Validation${NC}"
 echo -e "${BLUE}========================================${NC}"
 echo ""
 
-# Check 1: Git repository status
-echo -e "${BLUE}1. Checking git repository status...${NC}"
+# Check 1: Git repository status, branch, and origin remote
+echo -e "${BLUE}1. Checking git repository status, branch, and origin...${NC}"
 cd "$PROJECT_ROOT"
 
-if git diff-index --quiet HEAD --; then
+if [ -z "$(git status --porcelain)" ]; then
     check_pass "Working directory is clean"
 else
-    CHANGES=$(git status --short | wc -l | tr -d ' ')
-    check_warn "Working directory has uncommitted changes ($CHANGES files)"
+    CHANGES=$(git status --porcelain | wc -l | tr -d ' ')
+    check_fail "Working directory has uncommitted/untracked changes ($CHANGES files)"
 fi
 
-# Check if we're on develop branch
-CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
+CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
 if [ "$CURRENT_BRANCH" = "develop" ]; then
     check_pass "On develop branch"
 else
-    check_warn "Not on develop branch (current: $CURRENT_BRANCH)"
+    check_fail "Must be on develop branch (current: ${CURRENT_BRANCH:-unknown})"
+fi
+
+ORIGIN_URL=$(git remote get-url origin 2>/dev/null || echo "")
+if [[ "$ORIGIN_URL" =~ github\.com[:/]tom-cat-mao/AeroSpaceBar(\.git)?$ ]]; then
+    check_pass "Origin remote matches $EXPECTED_REPO ($ORIGIN_URL)"
+else
+    check_fail "Origin remote must point to $EXPECTED_REPO (got: ${ORIGIN_URL:-none})"
 fi
 
 echo ""
@@ -119,15 +132,14 @@ if [ -f "$PROJECT_ROOT/CHANGELOG.md" ]; then
         check_warn "CHANGELOG.md check skipped (version not available)"
     fi
 else
-    check_warn "CHANGELOG.md not found"
+    check_fail "CHANGELOG.md not found"
 fi
 
 echo ""
 
-# Check 3: Required tools
+# Check 3: Required tools and shell compatibility
 echo -e "${BLUE}3. Checking required development tools...${NC}"
 
-# Check for Xcode
 if xcode-select -p >/dev/null 2>&1; then
     XCODE_VERSION=$(xcodebuild -version 2>/dev/null | grep -m 1 "Xcode" || echo "Xcode (version unknown)")
     check_pass "$XCODE_VERSION"
@@ -135,19 +147,25 @@ else
     check_fail "Xcode not found or not selected"
 fi
 
-# Check for xcodebuild
 if command -v xcodebuild >/dev/null 2>&1; then
     check_pass "xcodebuild available"
 else
     check_fail "xcodebuild not found"
 fi
 
-# Check for GitHub CLI
 if command -v gh >/dev/null 2>&1; then
     GH_VERSION=$(gh --version 2>&1 | grep -m 1 "gh version" || echo "gh (version unknown)")
     check_pass "$GH_VERSION"
 else
     check_warn "GitHub CLI (gh) not found - needed for release automation"
+fi
+
+if [ -f "$SCRIPT_DIR/generate-changelog.sh" ]; then
+    if /bin/bash -n "$SCRIPT_DIR/generate-changelog.sh" 2>/dev/null && ! grep -q "^[[:space:]]*declare -A" "$SCRIPT_DIR/generate-changelog.sh"; then
+        check_pass "generate-changelog.sh is compatible with macOS /bin/bash"
+    else
+        check_fail "generate-changelog.sh is not compatible with macOS /bin/bash"
+    fi
 fi
 
 echo ""
@@ -161,17 +179,10 @@ elif security find-identity -v -p codesigning | grep -q "Developer ID Applicatio
     CERT_NAME=$(security find-identity -v -p codesigning | grep "Developer ID Application" | head -n 1 | sed 's/.*"\(.*\)"/\1/')
     check_pass "Developer ID Application certificate found"
     echo -e "   ${BLUE}→${NC} $CERT_NAME"
-elif security find-identity -v -p codesigning | grep -q "Apple Development"; then
-    CERT_NAME=$(security find-identity -v -p codesigning | grep "Apple Development" | head -n 1 | sed 's/.*"\(.*\)"/\1/')
-    check_warn "Only Apple Development certificate found (not Developer ID Application)"
-    echo -e "   ${BLUE}→${NC} $CERT_NAME"
-    echo -e "   ${YELLOW}→${NC} Notarization requires Developer ID Application; use --ad-hoc for unsigned self-builds"
 else
-    check_warn "No Developer ID Application or Apple Development certificate found"
-    echo -e "   ${YELLOW}→${NC} Use --ad-hoc for unsigned self-builds, or import Developer ID Application certificate"
+    check_fail "Developer ID Application certificate not found (Apple Development fallback is disabled; use --ad-hoc for local unsigned builds)"
 fi
 
-# Check for installer certificate (for DMG signing)
 if security find-identity -v -p codesigning | grep -q "Developer ID Installer"; then
     check_pass "Developer ID Installer certificate found"
 else
@@ -185,22 +196,25 @@ echo -e "${BLUE}5. Checking Sparkle update configuration...${NC}"
 
 INFO_PLIST="$PROJECT_ROOT/AeroSpaceBar/Info.plist"
 if [ -f "$INFO_PLIST" ]; then
-    # Check SUFeedURL
     if /usr/libexec/PlistBuddy -c "Print SUFeedURL" "$INFO_PLIST" >/dev/null 2>&1; then
         FEED_URL=$(/usr/libexec/PlistBuddy -c "Print SUFeedURL" "$INFO_PLIST")
-        if [[ "$FEED_URL" == *"rdrkr"* ]]; then
-            check_fail "SUFeedURL still points to upstream rdrkr: $FEED_URL"
+        if [ "$FEED_URL" = "$EXPECTED_FEED_URL" ]; then
+            check_pass "SUFeedURL matches $EXPECTED_FEED_URL"
         else
-            check_pass "SUFeedURL configured"
-            echo -e "   ${BLUE}→${NC} $FEED_URL"
+            check_fail "SUFeedURL must be $EXPECTED_FEED_URL (got: $FEED_URL)"
         fi
     else
         check_fail "SUFeedURL not found in Info.plist"
     fi
 
-    # Check SUPublicEDKey
     if /usr/libexec/PlistBuddy -c "Print SUPublicEDKey" "$INFO_PLIST" >/dev/null 2>&1; then
-        check_pass "SUPublicEDKey configured"
+        PUBLIC_KEY=$(/usr/libexec/PlistBuddy -c "Print SUPublicEDKey" "$INFO_PLIST")
+        KEY_BYTES=$(printf '%s' "$PUBLIC_KEY" | base64 -d 2>/dev/null | wc -c | tr -d ' ' || echo "0")
+        if [ -n "$PUBLIC_KEY" ] && [ "$KEY_BYTES" = "32" ]; then
+            check_pass "SUPublicEDKey is a valid 32-byte Ed25519 base64 key"
+        else
+            check_fail "SUPublicEDKey must be a 32-byte Ed25519 base64 key (decoded bytes: ${KEY_BYTES:-0})"
+        fi
     else
         check_fail "SUPublicEDKey not found in Info.plist"
     fi
@@ -210,36 +224,38 @@ fi
 
 echo ""
 
-# Check 6: Environment variables and credentials
-echo -e "${BLUE}6. Checking environment configuration...${NC}"
+# Check 6: Environment variables and Sparkle signing credentials
+echo -e "${BLUE}6. Checking Sparkle signing & GitHub credentials...${NC}"
 
-# Check for Sparkle private key (keychain first, then environment variable)
-SPARKLE_KEY_FOUND=false
-if security find-generic-password -l "Private key for signing Sparkle updates" -w >/dev/null 2>&1; then
-    check_pass "Sparkle private key found in keychain"
-    echo -e "   ${BLUE}→${NC} Label: Private key for signing Sparkle updates"
-    SPARKLE_KEY_FOUND=true
-elif security find-generic-password -s "sparkle-private-key" -w >/dev/null 2>&1; then
-    check_pass "Sparkle private key found in keychain"
-    echo -e "   ${BLUE}→${NC} Service: sparkle-private-key"
-    SPARKLE_KEY_FOUND=true
-elif security find-generic-password -s "SPARKLE_PRIVATE_KEY" -w >/dev/null 2>&1; then
-    check_pass "Sparkle private key found in keychain"
-    echo -e "   ${BLUE}→${NC} Service: SPARKLE_PRIVATE_KEY"
-    SPARKLE_KEY_FOUND=true
-elif [ -n "${SPARKLE_PRIVATE_KEY:-}" ]; then
-    check_pass "SPARKLE_PRIVATE_KEY environment variable set"
-    SPARKLE_KEY_FOUND=true
+if [ "$SKIP_APPCAST" = true ]; then
+    check_warn "Sparkle key and sign_update checks skipped (--skip-appcast)"
+else
+    SPARKLE_KEY_FOUND=false
+    if security find-generic-password -l "Private key for signing Sparkle updates" -w >/dev/null 2>&1; then
+        check_pass "Sparkle private key found in keychain (label: Private key for signing Sparkle updates)"
+        SPARKLE_KEY_FOUND=true
+    elif security find-generic-password -s "sparkle-private-key" -w >/dev/null 2>&1; then
+        check_pass "Sparkle private key found in keychain (service: sparkle-private-key)"
+        SPARKLE_KEY_FOUND=true
+    elif security find-generic-password -s "SPARKLE_PRIVATE_KEY" -w >/dev/null 2>&1; then
+        check_pass "Sparkle private key found in keychain (service: SPARKLE_PRIVATE_KEY)"
+        SPARKLE_KEY_FOUND=true
+    elif [ -n "${SPARKLE_PRIVATE_KEY:-}" ]; then
+        check_pass "SPARKLE_PRIVATE_KEY environment variable set"
+        SPARKLE_KEY_FOUND=true
+    fi
+
+    if [ "$SPARKLE_KEY_FOUND" = false ]; then
+        check_fail "Sparkle private key not found (required unless --skip-appcast is set)"
+    fi
+
+    if [ -x "$PROJECT_ROOT/build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update" ] || command -v sign_update >/dev/null 2>&1; then
+        check_pass "Sparkle sign_update tool found"
+    else
+        check_fail "Sparkle sign_update tool not found in build/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update or PATH (required unless --skip-appcast is set)"
+    fi
 fi
 
-if [ "$SPARKLE_KEY_FOUND" = false ]; then
-    check_warn "Sparkle private key not found - updates won't be signed"
-    echo -e "   ${YELLOW}→${NC} Store in keychain: Name it 'Private key for signing Sparkle updates' (Xcode will find it by label)"
-    echo -e "   ${YELLOW}→${NC} Or use: security add-generic-password -s 'sparkle-private-key' -a 'sparkle' -w '<your-key>'"
-    echo -e "   ${YELLOW}→${NC} Or set environment variable: export SPARKLE_PRIVATE_KEY='<your-key>'"
-fi
-
-# Check for GitHub token (keychain first, then environment variable)
 GITHUB_TOKEN_FOUND=false
 if security find-generic-password -s "AeroSpaceBar-github-token" -w >/dev/null 2>&1; then
     check_pass "GitHub token found in keychain"
@@ -247,14 +263,13 @@ if security find-generic-password -s "AeroSpaceBar-github-token" -w >/dev/null 2
 elif security find-generic-password -s "PUBLIC_REPO_TOKEN" -w >/dev/null 2>&1; then
     check_pass "GitHub token found in keychain"
     GITHUB_TOKEN_FOUND=true
-elif [ -n "${PUBLIC_REPO_TOKEN:-}" ] || [ -n "${GITHUB_TOKEN:-}" ]; then
+elif [ -n "${PUBLIC_REPO_TOKEN:-}" ] || [ -n "${GITHUB_TOKEN:-}" ] || [ -n "${GH_TOKEN:-}" ]; then
     check_pass "GitHub token available in environment"
     GITHUB_TOKEN_FOUND=true
 fi
 
 if [ "$GITHUB_TOKEN_FOUND" = false ]; then
-    check_warn "GitHub token not found - may be needed for automated releases"
-    echo -e "   ${YELLOW}→${NC} Store in keychain: security add-generic-password -s 'AeroSpaceBar-github-token' -a 'github' -w '<your-token>'"
+    check_warn "GitHub token not found in keychain/env (gh auth may still be used)"
 fi
 
 echo ""
@@ -266,13 +281,11 @@ if [ "$SKIP_CASK" = true ]; then
 elif [ -d "$HOMEBREW_TAP_PATH" ] && [ -f "$HOMEBREW_TAP_PATH/Casks/aerospacebar.rb" ]; then
     check_pass "Local homebrew-tap and Casks/aerospacebar.rb found at $HOMEBREW_TAP_PATH"
 elif [ -d "$HOMEBREW_TAP_PATH" ]; then
-    check_warn "Local homebrew-tap found at $HOMEBREW_TAP_PATH, but Casks/aerospacebar.rb is missing"
+    check_fail "Local homebrew-tap found at $HOMEBREW_TAP_PATH, but Casks/aerospacebar.rb is missing"
 elif command -v gh >/dev/null 2>&1 && gh repo view "$HOMEBREW_TAP_REPO" >/dev/null 2>&1; then
     check_pass "Remote $HOMEBREW_TAP_REPO repository exists on GitHub"
 else
-    check_warn "Homebrew tap $HOMEBREW_TAP_REPO does not exist or is not accessible"
-    echo -e "   ${YELLOW}→${NC} Prerequisite: create https://github.com/$HOMEBREW_TAP_REPO with Casks/aerospacebar.rb before enabling brew install"
-    echo -e "   ${YELLOW}→${NC} Pass --skip-cask to release.sh when releasing without a tap"
+    check_fail "Homebrew tap $HOMEBREW_TAP_REPO does not exist or is not accessible (pass --skip-cask to release without a tap)"
 fi
 
 echo ""

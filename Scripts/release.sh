@@ -117,6 +117,22 @@ echo -e "${BOLD}${BLUE}AeroSpaceBar Automated Release${NC}"
 echo -e "${BOLD}${BLUE}========================================${NC}"
 echo ""
 
+# Ensure we are on develop with a clean working tree and expected origin before any mutations
+CURRENT_BRANCH=$(git -C "$PROJECT_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+if [ "$CURRENT_BRANCH" != "develop" ]; then
+    echo -e "${RED}✗ Release must run on develop branch (current: ${CURRENT_BRANCH:-unknown})${NC}" >&2
+    exit 1
+fi
+if [ -n "$(git -C "$PROJECT_ROOT" status --porcelain)" ]; then
+    echo -e "${RED}✗ Working directory must be clean before starting a release${NC}" >&2
+    exit 1
+fi
+ORIGIN_URL=$(git -C "$PROJECT_ROOT" remote get-url origin 2>/dev/null || echo "")
+if [[ ! "$ORIGIN_URL" =~ github\.com[:/]tom-cat-mao/AeroSpaceBar(\.git)?$ ]]; then
+    echo -e "${RED}✗ Origin remote must point to $PUBLIC_REPO (got: ${ORIGIN_URL:-none})${NC}" >&2
+    exit 1
+fi
+
 # Ensure homebrew-tap repo is cloned (unless --skip-cask is set)
 if [ "$SKIP_CASK" = true ]; then
     echo -e "${YELLOW}Skipping homebrew-tap check (--skip-cask)${NC}"
@@ -299,6 +315,9 @@ PREFLIGHT_ARGS=()
 if [ "$AD_HOC" = true ]; then
     PREFLIGHT_ARGS+=(--ad-hoc)
 fi
+if [ "$SKIP_APPCAST" = true ]; then
+    PREFLIGHT_ARGS+=(--skip-appcast)
+fi
 if [ "$SKIP_CASK" = true ]; then
     PREFLIGHT_ARGS+=(--skip-cask)
 fi
@@ -361,64 +380,128 @@ else
     fi
 fi
 
-# Step 6: Create distribution package (ZIP or DMG)
-DISTRIBUTION_PATH=""
+# Step 6: Create distribution packages (ZIP always for Sparkle/cask; optional DMG)
+echo -e "${BLUE}Step 6a: Creating ZIP archive...${NC}"
+ZIP_PATH="$PROJECT_ROOT/AeroSpaceBar-v${VERSION}.zip"
+cd "$PROJECT_ROOT/build/Build/Products/Release"
+ditto -c -k --keepParent "AeroSpaceBar.app" "$ZIP_PATH"
+cd "$PROJECT_ROOT"
+echo -e "${GREEN}✓ ZIP created: $ZIP_PATH${NC}"
 
+DMG_PATH=""
 if [ "$CREATE_DMG" = true ]; then
-    echo -e "${BLUE}Step 6a: Creating DMG...${NC}"
-    DISTRIBUTION_PATH="$PROJECT_ROOT/AeroSpaceBar-v${VERSION}.dmg"
-    if ! bash "$SCRIPT_DIR/create-dmg.sh" "$APP_PATH" "$DISTRIBUTION_PATH"; then
+    echo -e "${BLUE}Step 6b: Creating DMG...${NC}"
+    DMG_PATH="$PROJECT_ROOT/AeroSpaceBar-v${VERSION}.dmg"
+    if ! bash "$SCRIPT_DIR/create-dmg.sh" "$APP_PATH" "$DMG_PATH"; then
         echo -e "${RED}✗ DMG creation failed${NC}"
         exit 1
     fi
 
     if [ "$AD_HOC" = true ]; then
-        echo -e "${YELLOW}Step 6b: Skipping DMG Developer ID signing (--ad-hoc)${NC}"
+        echo -e "${YELLOW}Step 6c: Skipping DMG Developer ID signing (--ad-hoc)${NC}"
     elif [ "$SKIP_NOTARIZE" = false ]; then
-        echo -e "${BLUE}Step 6b: Signing and notarizing DMG for distribution...${NC}"
-        if ! bash "$SCRIPT_DIR/sign-and-notarize.sh" "$DISTRIBUTION_PATH"; then
+        echo -e "${BLUE}Step 6c: Signing and notarizing DMG for distribution...${NC}"
+        if ! bash "$SCRIPT_DIR/sign-and-notarize.sh" "$DMG_PATH"; then
             echo -e "${RED}✗ DMG signing/notarization failed${NC}"
             exit 1
         fi
         echo -e "${GREEN}✓ DMG signed and notarized${NC}"
     else
         echo -e "${BLUE}Step 6c: Signing DMG with Developer ID (notarization skipped)...${NC}"
-        if bash "$SCRIPT_DIR/codesign-app.sh" "$DISTRIBUTION_PATH"; then
+        if bash "$SCRIPT_DIR/codesign-app.sh" "$DMG_PATH"; then
             echo -e "${GREEN}✓ DMG signed with Developer ID${NC}"
         else
             echo -e "${RED}✗ DMG signing with Developer ID failed${NC}"
             exit 1
         fi
     fi
-else
-    echo -e "${BLUE}Step 6a: Creating ZIP archive...${NC}"
-    DISTRIBUTION_PATH="$PROJECT_ROOT/AeroSpaceBar-v${VERSION}.zip"
-    cd "$PROJECT_ROOT/build/Build/Products/Release"
-    ditto -c -k --sequesterRsrc --keepParent "AeroSpaceBar.app" "$DISTRIBUTION_PATH"
-    cd "$PROJECT_ROOT"
 fi
-echo -e "${GREEN}✓ Distribution created: $DISTRIBUTION_PATH${NC}"
 echo ""
 
-# Step 7: Create GitHub release
-echo -e "${BLUE}Step 7: Creating GitHub release...${NC}"
+# Step 7: Update and verify appcast locally (before any tag/push/public release)
+APPCAST_PATH="$PROJECT_ROOT/appcast.xml"
+APPCAST_COMMITTED=false
 
-# Check if tag exists
-if git rev-parse "v$VERSION" >/dev/null 2>&1; then
-    echo -e "${YELLOW}Step 7a: ⚠ Tag v$VERSION already exists${NC}"
+if [ "$SKIP_APPCAST" = true ]; then
+    echo -e "${YELLOW}Step 7: Skipping appcast update (--skip-appcast)${NC}"
 else
-    echo -e "${BLUE}Step 7a: Creating tag v$VERSION...${NC}"
+    echo -e "${BLUE}Step 7a: Updating appcast.xml...${NC}"
+    if ! bash "$SCRIPT_DIR/update-appcast.sh" "$VERSION" "$BUILD" "$ZIP_PATH" "$APPCAST_PATH"; then
+        echo -e "${RED}✗ Failed to update appcast${NC}"
+        exit 1
+    fi
+
+    echo -e "${BLUE}Step 7b: Verifying appcast.xml...${NC}"
+    if ! bash "$SCRIPT_DIR/verify-appcast.sh" "$APPCAST_PATH"; then
+        echo -e "${RED}✗ Appcast verification failed${NC}"
+        exit 1
+    fi
+
+    echo -e "${BLUE}Step 7c: Committing appcast changes locally...${NC}"
+    git add "$APPCAST_PATH"
+    if git diff --staged --quiet; then
+        echo -e "${YELLOW}⚠ No changes to commit in appcast${NC}"
+    else
+        git commit -m "Update appcast for v$VERSION"
+        echo -e "${GREEN}✓ Appcast changes committed locally${NC}"
+        APPCAST_COMMITTED=true
+    fi
+fi
+echo ""
+
+# Step 8: Update Homebrew cask formula locally (before pushing)
+CASK_COMMITTED=false
+if [ "$SKIP_CASK" = true ]; then
+    echo -e "${YELLOW}Step 8: Skipping Homebrew cask update (--skip-cask)${NC}"
+elif [ -d "$HOMEBREW_TAP_PATH" ] && [ -f "$HOMEBREW_TAP_PATH/Casks/aerospacebar.rb" ]; then
+    echo -e "${BLUE}Step 8: Updating Homebrew cask formula...${NC}"
+    if ! bash "$SCRIPT_DIR/update-cask.sh" "$VERSION" "$ZIP_PATH" "$HOMEBREW_TAP_PATH"; then
+        echo -e "${RED}✗ Failed to update cask formula${NC}"
+        exit 1
+    fi
+
+    cd "$HOMEBREW_TAP_PATH"
+    git add Casks/aerospacebar.rb
+    if git diff --staged --quiet; then
+        echo -e "${YELLOW}⚠ No changes to commit in cask formula${NC}"
+    else
+        git commit -m "Update AeroSpaceBar to v$VERSION"
+        echo -e "${GREEN}✓ Cask changes committed locally${NC}"
+        CASK_COMMITTED=true
+    fi
+    cd "$PROJECT_ROOT"
+else
+    echo -e "${RED}✗ Homebrew-tap or Casks/aerospacebar.rb missing (use --skip-cask to skip)${NC}"
+    exit 1
+fi
+echo ""
+
+# Step 9: Create local tag and push branch/tag to origin
+echo -e "${BLUE}Step 9: Tagging and pushing to origin...${NC}"
+if git rev-parse "v$VERSION" >/dev/null 2>&1; then
+    echo -e "${YELLOW}⚠ Tag v$VERSION already exists locally${NC}"
+else
     git tag -a "v$VERSION" -m "Release $VERSION"
-    git push origin "v$VERSION"
+    echo -e "${GREEN}✓ Created local tag v$VERSION${NC}"
 fi
 
-# Generate release notes from CHANGELOG
+if ! git push origin develop; then
+    echo -e "${RED}✗ Failed to push develop to origin${NC}"
+    exit 1
+fi
+echo -e "${GREEN}✓ Pushed develop to origin${NC}"
+
+if ! git push origin "v$VERSION"; then
+    echo -e "${RED}✗ Failed to push tag v$VERSION to origin${NC}"
+    exit 1
+fi
+echo -e "${GREEN}✓ Pushed tag v$VERSION to origin${NC}"
+echo ""
+
+# Step 10: Create draft GitHub release, upload assets, then publish
+echo -e "${BLUE}Step 10: Creating draft GitHub release in $PUBLIC_REPO...${NC}"
 RELEASE_NOTES=$(bash "$SCRIPT_DIR/changelog-to-html.sh" "$VERSION" 2>/dev/null || echo "Release $VERSION")
 
-# Create GitHub release in public repo
-echo -e "${BLUE}Step 7b: Creating GitHub release in $PUBLIC_REPO...${NC}"
-
-# Get GitHub token from keychain or environment
 PUBLIC_GH_REPO_TOKEN=""
 if PUBLIC_GH_REPO_TOKEN=$(security find-generic-password -s "AeroSpaceBar-github-token" -w 2>/dev/null); then
     :
@@ -439,110 +522,29 @@ RELEASE_ARGS=(
     --repo "$PUBLIC_REPO"
     --title "v$VERSION"
     --notes "$RELEASE_NOTES"
+    --draft
+    "$ZIP_PATH"
 )
-
-# Add distribution file (ZIP or DMG)
-if [ -n "$DISTRIBUTION_PATH" ] && [ -f "$DISTRIBUTION_PATH" ]; then
-    RELEASE_ARGS+=("$DISTRIBUTION_PATH")
+if [ -n "$DMG_PATH" ] && [ -f "$DMG_PATH" ]; then
+    RELEASE_ARGS+=("$DMG_PATH")
 fi
 
-if gh release create "${RELEASE_ARGS[@]}"; then
-    echo -e "${GREEN}✓ GitHub release created${NC}"
-else
-    echo -e "${RED}✗ Failed to create GitHub release${NC}"
+if ! gh release create "${RELEASE_ARGS[@]}"; then
+    echo -e "${RED}✗ Failed to create draft GitHub release${NC}"
     exit 1
 fi
+echo -e "${GREEN}✓ Draft GitHub release created with assets${NC}"
 
+if ! gh release edit "v$VERSION" --repo "$PUBLIC_REPO" --draft=false; then
+    echo -e "${RED}✗ Failed to publish draft GitHub release v$VERSION${NC}"
+    exit 1
+fi
+echo -e "${GREEN}✓ GitHub release v$VERSION published${NC}"
 echo ""
 
-# Step 8: Update appcast
-APPCAST_PATH="$PROJECT_ROOT/appcast.xml"
-APPCAST_COMMITTED=false
-
-if [ "$SKIP_APPCAST" = true ]; then
-    echo -e "${YELLOW}Step 8: Skipping appcast update (--skip-appcast)${NC}"
-else
-    echo -e "${BLUE}Step 8: Updating appcast.xml...${NC}"
-
-    if bash "$SCRIPT_DIR/update-appcast.sh" "$VERSION" "$BUILD" "$DISTRIBUTION_PATH" "$APPCAST_PATH"; then
-        echo -e "${GREEN}✓ Appcast updated and distribution signed${NC}"
-
-        # Commit appcast changes (will push at end)
-        echo -e "${BLUE}Step 8b: Committing appcast changes...${NC}"
-        git add "$APPCAST_PATH"
-
-        # Check if there are changes to commit
-        if git diff --staged --quiet; then
-            echo -e "${YELLOW}⚠ No changes to commit in appcast${NC}"
-        else
-            git commit -m "Update appcast for v$VERSION"
-            echo -e "${GREEN}✓ Appcast changes committed locally (will push after all operations succeed)${NC}"
-            APPCAST_COMMITTED=true
-        fi
-    else
-        echo -e "${RED}✗ Failed to update appcast${NC}"
-        exit 1
-    fi
-fi
-echo ""
-
-# Step 8c: Update Homebrew cask formula
-CASK_COMMITTED=false
-if [ "$SKIP_CASK" = true ]; then
-    echo -e "${YELLOW}Step 8c: Skipping Homebrew cask update (--skip-cask)${NC}"
-elif [ -d "$HOMEBREW_TAP_PATH" ] && [ -f "$HOMEBREW_TAP_PATH/Casks/aerospacebar.rb" ]; then
-    echo -e "${BLUE}Step 8c: Updating Homebrew cask formula...${NC}"
-
-    if bash "$SCRIPT_DIR/update-cask.sh" "$VERSION" "$DISTRIBUTION_PATH" "$HOMEBREW_TAP_PATH"; then
-        echo -e "${GREEN}✓ Cask formula updated${NC}"
-
-        # Commit cask changes
-        cd "$HOMEBREW_TAP_PATH"
-        git add Casks/aerospacebar.rb
-
-        if git diff --staged --quiet; then
-            echo -e "${YELLOW}⚠ No changes to commit in cask formula${NC}"
-        else
-            git commit -m "Update AeroSpaceBar to v$VERSION"
-            echo -e "${GREEN}✓ Cask changes committed locally (will push after all operations succeed)${NC}"
-            CASK_COMMITTED=true
-        fi
-
-        cd "$PROJECT_ROOT"
-    else
-        echo -e "${YELLOW}⚠ Failed to update cask formula (continuing anyway)${NC}"
-    fi
-else
-    echo -e "${YELLOW}⚠ Homebrew-tap repo not found, skipping cask update${NC}"
-fi
-echo ""
-
-# Step 9: Push all changes to repositories
-echo -e "${BLUE}Step 9: Pushing all changes to repositories...${NC}"
-
-# Push commits and tags to origin
-if [ "$VERSION_COMMITTED" = true ] || [ "${APPCAST_COMMITTED:-false}" = true ]; then
-    echo -e "${BLUE}Step 9a: Pushing changes to origin...${NC}"
-    if git push origin "$(git branch --show-current)"; then
-        echo -e "${GREEN}✓ Changes pushed to origin${NC}"
-    else
-        echo -e "${RED}✗ Failed to push changes to origin${NC}"
-        exit 1
-    fi
-
-    # Push tag
-    if git rev-parse "v$VERSION" >/dev/null 2>&1; then
-        if git push origin "v$VERSION" 2>/dev/null; then
-            echo -e "${GREEN}✓ Tag v$VERSION pushed to origin${NC}"
-        else
-            echo -e "${YELLOW}⚠ Tag v$VERSION already exists on remote${NC}"
-        fi
-    fi
-fi
-
-# Push cask changes to homebrew-tap repo
+# Step 11: Push cask changes to homebrew-tap repo
 if [ "$CASK_COMMITTED" = true ]; then
-    echo -e "${BLUE}Step 9c: Pushing changes to homebrew-tap repo...${NC}"
+    echo -e "${BLUE}Step 11: Pushing changes to homebrew-tap repo...${NC}"
     cd "$HOMEBREW_TAP_PATH"
 
     HOMEBREW_REMOTE_URL="https://${PUBLIC_GH_REPO_TOKEN}@github.com/${HOMEBREW_TAP_REPO}.git"
