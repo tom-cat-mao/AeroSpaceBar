@@ -44,6 +44,9 @@ public final class MockSpacesGateway: SpacesGateway {
     /// Tracks calls to startAeroSpace
     public private(set) var startAeroSpaceCallCount: Int = 0
 
+    /// Tracks calls to refreshSpaces
+    public private(set) var refreshSpacesCallCount: Int = 0
+
     // MARK: - Publishers
 
     private let spacesSubject = CurrentValueSubject<[Space], Never>([])
@@ -101,6 +104,11 @@ public final class MockSpacesGateway: SpacesGateway {
         spacesSubject.send(spacesToEmit)
     }
 
+    public func refreshSpaces() {
+        refreshSpacesCallCount += 1
+        spacesSubject.send(spacesToEmit)
+    }
+
     public func startAeroSpace() throws {
         startAeroSpaceCallCount += 1
 
@@ -135,6 +143,7 @@ public final class MockSpacesGateway: SpacesGateway {
         focusSpaceCalls.removeAll()
         focusWindowCalls.removeAll()
         startAeroSpaceCallCount = 0
+        refreshSpacesCallCount = 0
         focusSpaceError = nil
         focusWindowError = nil
         startAeroSpaceError = nil

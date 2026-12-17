@@ -107,8 +107,10 @@ final class SpacesViewModelTests: XCTestCase {
             getWallpaperUseCase: getWallpaperUseCase,
             getMenuBarVisibilityUseCase: getMenuBarVisibilityUseCase,
             getMenuBarHeightUseCase: GetMenuBarHeightUseCase(systemMenuBarGateway: mockSystemMenuBarGateway),
-            getFeatureFlagsUseCase: GetFeatureFlagsUseCase(gateway: MockFeatureFlagsGateway(flags: FeatureFlags
-                    .defaultFlags())),
+            getFeatureFlagsUseCase: GetFeatureFlagsUseCase(gateway: MockFeatureFlagsGateway(
+                flags: FeatureFlags
+                    .defaultFlags()
+            )),
             getSpacesAppearanceModeUseCase: GetSpacesAppearanceModeUseCase(
                 configurationGateway: mockConfigurationGateway
             ),
@@ -327,7 +329,7 @@ final class SpacesViewModelTests: XCTestCase {
 
 /// Mock implementation of SpacesGateway for testing.
 @MainActor
-private final class MockSpacesGateway: SpacesGateway {
+final class MockSpacesGateway: SpacesGateway {
     private let spacesSubject: CurrentValueSubject<[Space], Never>
     private let aeroSpaceRunningSubject: CurrentValueSubject<Bool, Never>
 
@@ -365,6 +367,10 @@ private final class MockSpacesGateway: SpacesGateway {
 
     func startAeroSpace() throws {
         aeroSpaceRunningSubject.send(true)
+    }
+
+    func refreshSpaces() {
+        spacesSubject.send(spacesSubject.value)
     }
 }
 

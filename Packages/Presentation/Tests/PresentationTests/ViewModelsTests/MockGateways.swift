@@ -398,8 +398,10 @@ final class MockConfigurationGateway: ConfigurationGateway {
     private let globalSpacesEffectPropertiesSubject = CurrentValueSubject<EffectProperties, Never>(EffectProperties())
     private let groupsSubject = CurrentValueSubject<[Domain.Group], Never>(Domain.Group.singleGroup)
     private let groupsAppearanceModeSubject = CurrentValueSubject<GroupsAppearanceMode, Never>(.matchSpaces)
-    private let globalGroupsColorPropertiesSubject = CurrentValueSubject<ColorProperties, Never>(ConfigurationDefaults
-        .groupsGlobalColorProperties)
+    private let globalGroupsColorPropertiesSubject = CurrentValueSubject<ColorProperties, Never>(
+        ConfigurationDefaults
+            .groupsGlobalColorProperties
+    )
     private let globalGroupsGeometricPropertiesSubject = CurrentValueSubject<
         GeometricProperties,
         Never

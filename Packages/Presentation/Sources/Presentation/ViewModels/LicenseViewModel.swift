@@ -139,8 +139,9 @@ public final class LicenseViewModel: ObservableObject {
         if hasTrialBeenUsedUseCase.execute() {
             Logger.warning("Trial checkout blocked: trial already used on this device", category: Logger.app)
             activationError = String(
-                localized:
-                "Trial has already been used on this device. Please purchase a license to continue using the app."
+                localized: """
+                Trial has already been used on this device. Please purchase a license to continue using the app.
+                """
             )
             return
         }

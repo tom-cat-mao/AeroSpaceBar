@@ -65,8 +65,8 @@ struct VisualSettingsView: View {
             if themeMode.isColorCustomizable {
                 SettingsColorPicker(
                     title: LocalizedStringResource("Tint Color"),
-                    description: LocalizedStringResource(stringLiteral:
-                        "Choose the background tint color for \(metadata.entityName.lowercased()) " +
+                    description: LocalizedStringResource(
+                        stringLiteral: "Choose the background tint color for \(metadata.entityName.lowercased()) " +
                             "elements."
                     ),
                     selectedColor: colorProperties.backgroundTintColor,
@@ -82,8 +82,8 @@ struct VisualSettingsView: View {
                     defaultValue: defaultEffectProperties.backgroundOpacity,
                     stickiness: 0.05,
                     label: LocalizedStringResource("Opacity"),
-                    helpText: LocalizedStringResource(stringLiteral:
-                        "Adjust the background opacity of \(metadata.entityName.lowercased()) elements."
+                    helpText: LocalizedStringResource(
+                        stringLiteral: "Adjust the background opacity of \(metadata.entityName.lowercased()) elements."
                     ),
                     displayAsPercentage: true
                 )
@@ -97,8 +97,8 @@ struct VisualSettingsView: View {
                     defaultValue: defaultEffectProperties.backgroundBlurRadius,
                     stickiness: 0.5,
                     label: LocalizedStringResource("Blur Radius"),
-                    helpText: LocalizedStringResource(stringLiteral:
-                        "Adjust the background blur radius of \(metadata.entityName.lowercased())) " +
+                    helpText: LocalizedStringResource(
+                        stringLiteral: "Adjust the background blur radius of \(metadata.entityName.lowercased())) " +
                             "elements."
                     ),
                     displayAsPoints: true
@@ -115,8 +115,8 @@ struct VisualSettingsView: View {
             if themeMode.isColorCustomizable {
                 SettingsColorPicker(
                     title: LocalizedStringResource("Tint Color"),
-                    description: LocalizedStringResource(stringLiteral:
-                        "Choose the border tint color for \(metadata.entityName.lowercased())) elements."
+                    description: LocalizedStringResource(
+                        stringLiteral: "Choose the border tint color for \(metadata.entityName.lowercased())) elements."
                     ),
                     selectedColor: colorProperties.borderTintColor,
                     supportsOpacity: false
@@ -131,8 +131,8 @@ struct VisualSettingsView: View {
                     defaultValue: defaultEffectProperties.borderOpacity,
                     stickiness: 0.05,
                     label: LocalizedStringResource("Opacity"),
-                    helpText: LocalizedStringResource(stringLiteral:
-                        "Adjust the border opacity of \(metadata.entityName.lowercased())) elements."
+                    helpText: LocalizedStringResource(
+                        stringLiteral: "Adjust the border opacity of \(metadata.entityName.lowercased())) elements."
                     ),
                     displayAsPercentage: true
                 )
@@ -147,8 +147,8 @@ struct VisualSettingsView: View {
         Section(LocalizedStringResource(stringLiteral: "\(metadata.entityName) Foreground")) {
             SettingsColorPicker(
                 title: LocalizedStringResource("Tint Color"),
-                description: LocalizedStringResource(stringLiteral:
-                    "Choose the foreground tint color for \(metadata.entityName.lowercased()) " +
+                description: LocalizedStringResource(
+                    stringLiteral: "Choose the foreground tint color for \(metadata.entityName.lowercased()) " +
                         "text and icons."
                 ),
                 selectedColor: colorProperties.foregroundColor,

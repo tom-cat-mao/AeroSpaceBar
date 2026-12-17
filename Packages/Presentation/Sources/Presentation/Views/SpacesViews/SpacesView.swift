@@ -17,6 +17,9 @@ struct SpacesView: View {
     /// Wallpaper and menu bar metrics for the display hosting this panel.
     @ObservedObject private var displayViewModel: DisplayMenuBarViewModel
 
+    /// The runtime 1-based AppKit screen number hosting this panel, if known.
+    private let appKitScreenID: Int?
+
     /// Standard open settings view action.
     @Environment(\.openSettings) private var openSettings
 
@@ -30,8 +33,12 @@ struct SpacesView: View {
     @State private var isMouseHovering = false
 
     /// Creates a spaces bar with state scoped to its hosting display.
-    init(displayViewModel: DisplayMenuBarViewModel) {
+    /// - Parameters:
+    ///   - displayViewModel: The menu bar state shared by this display's panels.
+    ///   - appKitScreenID: The runtime 1-based AppKit screen number for workspace filtering.
+    init(displayViewModel: DisplayMenuBarViewModel, appKitScreenID: Int? = nil) {
         self.displayViewModel = displayViewModel
+        self.appKitScreenID = appKitScreenID
     }
 
     // MARK: - Computed Properties
@@ -41,9 +48,11 @@ struct SpacesView: View {
         displayViewModel.wallpaper
     }
 
-    /// Computed property for spaces to avoid repeated access
+    /// Computed property for spaces belonging to this display to avoid repeated access
     private var spaces: [Space] {
-        viewModel.spaces
+        guard let appKitScreenID else { return viewModel.spaces }
+
+        return viewModel.spaces(forAppKitScreenID: appKitScreenID)
     }
 
     /// Computed property for menu bar height
@@ -133,10 +142,10 @@ struct SpacesView: View {
             handleWallpaperChange(
                 oldWallpaper: oldWallpaper,
                 newWallpaper: newWallpaper,
-                spaces: viewModel.spaces
+                spaces: spaces
             )
         }
-        .onChange(of: viewModel.spaces) { _, newSpaces in
+        .onChange(of: spaces) { _, newSpaces in
             handleWallpaperChange(
                 oldWallpaper: displayViewModel.wallpaper,
                 newWallpaper: displayViewModel.wallpaper,
@@ -181,6 +190,9 @@ struct SpacesView: View {
 
 #Preview {
     let container = DependencyContainer.shared
-    SpacesView(displayViewModel: container.makeDisplayMenuBarViewModel(displayID: CGMainDisplayID()).viewModel)
-        .environmentObject(container.getSpacesViewModel())
+    SpacesView(
+        displayViewModel: container.makeDisplayMenuBarViewModel(displayID: CGMainDisplayID()).viewModel,
+        appKitScreenID: 1
+    )
+    .environmentObject(container.getSpacesViewModel())
 }

@@ -148,8 +148,9 @@
 
                 Section(LocalizedStringResource("Permissions")) {
                     HStack {
-                        Image(systemName: viewModel
-                            .hasAskedForScreenCapturePermissions ? "checkmark.circle.fill" : "xmark.circle.fill"
+                        Image(
+                            systemName: viewModel
+                                .hasAskedForScreenCapturePermissions ? "checkmark.circle.fill" : "xmark.circle.fill"
                         )
                         .foregroundColor(viewModel.hasAskedForScreenCapturePermissions ? .green : .red)
                         .tag("developer-permissions-status-icon")
@@ -164,8 +165,9 @@
                     .tag("developer-permissions-status")
 
                     HStack {
-                        Image(systemName: viewModel
-                            .hasAskedForAccessibilityPermissions ? "checkmark.circle.fill" : "xmark.circle.fill"
+                        Image(
+                            systemName: viewModel
+                                .hasAskedForAccessibilityPermissions ? "checkmark.circle.fill" : "xmark.circle.fill"
                         )
                         .foregroundColor(viewModel.hasAskedForAccessibilityPermissions ? .green : .red)
                         .tag("developer-accessibility-permissions-status-icon")

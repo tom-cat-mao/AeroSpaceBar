@@ -142,8 +142,11 @@ In **Settings → Spaces → Show Spaces On**, choose **Primary Display** (defau
 tracking. To show menu bars on secondary displays, enable macOS **Displays have separate Spaces** under
 System Settings → Desktop & Dock → Mission Control (macOS may require logging out).
 
-All bars show the same workspace list, including the existing hidden/empty-space preferences; workspaces are not
-filtered by monitor. The **Show Apple Button as Space** background follows the same display selection.
+Each bar shows only the workspaces belonging to its display, as reported by AeroSpace, and highlights that display's
+visible workspace. Hidden and empty-space preferences still apply across the full workspace list, and a display's visible
+empty workspace stays visible even when **Show Empty Spaces** is off. On AeroSpace versions without monitor metadata,
+every bar mirrors the full workspace list as before. The **Show Apple Button as Space** background follows the same
+display selection.
 
 **Settings → Groups → Show Groups On** works the same way, independently of the spaces selection. macOS shows the same
 status items on every menu bar, so groups are positioned from the right edge of each display. Items hidden behind a

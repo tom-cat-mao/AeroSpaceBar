@@ -39,11 +39,13 @@ struct LicenseSettingsSidebarItemView: View {
             // User Info
             VStack(alignment: .leading, spacing: 2) {
                 // User Name
-                Text(isLicensed ?
-                    (viewModel.licenseInfo.userName.isEmpty ? String(localized: "Set Your Name") : viewModel.licenseInfo
-                        .userName
-                    ) :
-                    String(localized: "License Not Activated")
+                Text(
+                    isLicensed ?
+                        (viewModel.licenseInfo.userName.isEmpty ? String(localized: "Set Your Name") : viewModel
+                            .licenseInfo
+                            .userName
+                        ) :
+                        String(localized: "License Not Activated")
                 )
                 .font(.headline)
                 .foregroundStyle(
@@ -53,10 +55,11 @@ struct LicenseSettingsSidebarItemView: View {
                 )
 
                 // Status Text
-                Text(isLicensed ?
-                    (!viewModel.licenseInfo.email.isEmpty ? viewModel.licenseInfo
-                        .email : String(localized: "Licensed User")) :
-                    String(localized: "Purchase a license to customize your profile")
+                Text(
+                    isLicensed ?
+                        (!viewModel.licenseInfo.email.isEmpty ? viewModel.licenseInfo
+                            .email : String(localized: "Licensed User")) :
+                        String(localized: "Purchase a license to customize your profile")
                 )
                 .font(.subheadline)
                 .foregroundStyle(controlActiveState == .key ? .secondary : .quaternary)

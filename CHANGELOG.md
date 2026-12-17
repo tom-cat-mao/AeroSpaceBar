@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Show each display's own AeroSpace workspaces and highlight the visible workspace per display
+
 ### Changed
 
 - Transitioned project to open source under AGPL v3 license

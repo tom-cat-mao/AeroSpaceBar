@@ -348,6 +348,12 @@ public final class DependencyContainer {
         GetSpacesUseCase(spacesGateway: spacesGateway)
     }
 
+    /// Creates a new RefreshSpacesUseCase instance.
+    /// - Returns: A new RefreshSpacesUseCase instance
+    func makeRefreshSpacesUseCase() -> RefreshSpacesUseCase {
+        RefreshSpacesUseCase(spacesGateway: spacesGateway)
+    }
+
     /// Creates a new SetFocusSpaceUseCase instance.
     /// - Returns: A new SetFocusSpaceUseCase instance
     func makeSetFocusSpaceUseCase() -> SetFocusSpaceUseCase {

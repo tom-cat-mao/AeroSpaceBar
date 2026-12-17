@@ -20,6 +20,8 @@ final class SpaceTests: XCTestCase {
         expect(space.colorProperties) == ConfigurationDefaults.spaceColorProperties
         expect(space.geometricProperties) == ConfigurationDefaults.spaceGeometricProperties
         expect(space.effectProperties) == ConfigurationDefaults.spaceEffectProperties
+        expect(space.monitorAppKitScreenID).to(beNil())
+        expect(space.isVisible) == false
     }
 
     func testInitWithAllParameters() {
@@ -44,12 +46,16 @@ final class SpaceTests: XCTestCase {
             windows: windows,
             colorProperties: colorProps,
             geometricProperties: geomProps,
-            effectProperties: effectProps
+            effectProperties: effectProps,
+            monitorAppKitScreenID: 2,
+            isVisible: true
         )
 
         // Then all properties should be set correctly
         expect(space.id) == "test"
         expect(space.isFocused) == true
+        expect(space.monitorAppKitScreenID) == 2
+        expect(space.isVisible) == true
         expect(space.windows.count) == 2
         expect(space.windows[0].id) == WindowFixtures.safari.id
         expect(space.windows[1].id) == WindowFixtures.vscode.id
@@ -166,6 +172,47 @@ final class SpaceTests: XCTestCase {
         expect(space.colorProperties) == ConfigurationDefaults.spaceColorProperties
         expect(space.geometricProperties) == ConfigurationDefaults.spaceGeometricProperties
         expect(space.effectProperties) == ConfigurationDefaults.spaceEffectProperties
+        expect(space.monitorAppKitScreenID).to(beNil())
+        expect(space.isVisible) == false
+    }
+
+    func testDecodingWorkspaceMetadataFormat() throws {
+        // Given JSON from the AeroSpace metadata format query
+        let json = """
+        [
+            {
+                "workspace": "1",
+                "workspace-is-focused": true,
+                "workspace-is-visible": true,
+                "monitor-id": 1,
+                "monitor-appkit-nsscreen-screens-id": 2
+            }
+        ]
+        """
+
+        // When decoding the JSON
+        let spaces = try JSONDecoder().decode([Space].self, from: Data(json.utf8))
+
+        // Then monitor and visibility metadata should be decoded
+        expect(spaces.count) == 1
+        expect(spaces.first?.id) == "1"
+        expect(spaces.first?.monitorAppKitScreenID) == 2
+        expect(spaces.first?.isVisible) == true
+        expect(spaces.first?.colorProperties) == ConfigurationDefaults.spaceColorProperties
+    }
+
+    func testDecodingLegacyJSONWithoutMetadataKeepsDefaults() throws {
+        // Given legacy JSON without monitor or visibility keys
+        let json = """
+        [{"workspace": "2"}]
+        """
+
+        // When decoding the JSON
+        let spaces = try JSONDecoder().decode([Space].self, from: Data(json.utf8))
+
+        // Then runtime metadata falls back to defaults
+        expect(spaces.first?.monitorAppKitScreenID).to(beNil())
+        expect(spaces.first?.isVisible) == false
     }
 
     func testRoundTripCoding() throws {

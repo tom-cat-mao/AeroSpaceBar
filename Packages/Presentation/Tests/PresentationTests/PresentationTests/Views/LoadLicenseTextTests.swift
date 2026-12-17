@@ -34,9 +34,10 @@ final class LoadLicenseTextTests: XCTestCase {
         let result = loadLicenseText(fileName: fileName)
 
         // Then - Should return error message or not found message
-        expect(result.contains("not found") ||
-            result.contains("Error loading") ||
-            result.contains("Tried directories")
+        expect(
+            result.contains("not found") ||
+                result.contains("Error loading") ||
+                result.contains("Tried directories")
         ) == true
     }
 
@@ -59,9 +60,10 @@ final class LoadLicenseTextTests: XCTestCase {
         let result = loadLicenseText(fileName: fileName)
 
         // Then - Should include bundle path information in result
-        expect(result.contains("Bundle resource path") ||
-            result.contains("Error loading") ||
-            result.contains("not found")
+        expect(
+            result.contains("Bundle resource path") ||
+                result.contains("Error loading") ||
+                result.contains("not found")
         ) == true
     }
 

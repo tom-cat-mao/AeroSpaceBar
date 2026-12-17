@@ -25,8 +25,8 @@ struct GeometrySettingsView: View {
             defaultValue: defaultGeometricProperties.borderWidth,
             stickiness: 0.25,
             label: LocalizedStringResource("Border Width"),
-            helpText: LocalizedStringResource(stringLiteral:
-                "Adjust the border width of \(entityName.lowercased()) elements."
+            helpText: LocalizedStringResource(
+                stringLiteral: "Adjust the border width of \(entityName.lowercased()) elements."
             ),
             displayAsPoints: true
         )
@@ -38,8 +38,8 @@ struct GeometrySettingsView: View {
             defaultValue: defaultGeometricProperties.cornerRadius,
             stickiness: 1.0,
             label: LocalizedStringResource("Corner Radius"),
-            helpText: LocalizedStringResource(stringLiteral:
-                "Adjust the corner radius of \(entityName.lowercased()) elements."
+            helpText: LocalizedStringResource(
+                stringLiteral: "Adjust the corner radius of \(entityName.lowercased()) elements."
             ),
             displayAsPoints: true
         )

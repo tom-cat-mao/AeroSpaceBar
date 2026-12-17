@@ -11,6 +11,9 @@ struct ConnectedDisplay: Identifiable {
     /// The current Core Graphics display ID.
     let displayID: CGDirectDisplayID
 
+    /// The runtime 1-based AppKit screen number (`NSScreen.screens` index plus one).
+    let appKitScreenID: Int
+
     /// The system-provided display name.
     let name: String
 
@@ -36,10 +39,18 @@ struct ConnectedDisplay: Identifiable {
             return Self(
                 id: CFUUIDCreateString(nil, uuid) as String,
                 displayID: number.uint32Value,
+                appKitScreenID: appKitScreenID(forScreenIndex: index),
                 name: screen.localizedName,
                 screen: screen,
                 isPrimary: index == 0
             )
         }
+    }
+
+    /// Converts a zero-based `NSScreen.screens` index into the 1-based AppKit screen number AeroSpace reports.
+    /// - Parameter index: The zero-based screen index.
+    /// - Returns: The 1-based AppKit screen number.
+    static func appKitScreenID(forScreenIndex index: Int) -> Int {
+        index + 1
     }
 }

@@ -146,9 +146,10 @@ struct IntroForm<Content: View, HeaderContent: View>: View {
                     .background(
                         GeometryReader { geometry in
                             Color.clear
-                                .onChange(of: geometry.frame(in: .named(Self.scrollCoordinateSpace))
-                                    .midY)
-                                { _, newMidY in
+                                .onChange(
+                                    of: geometry.frame(in: .named(Self.scrollCoordinateSpace))
+                                        .midY
+                                ) { _, newMidY in
                                     let shouldShow = newMidY < 0
                                     if shouldShow != showNavigationTitle {
                                         showNavigationTitle = shouldShow
@@ -199,8 +200,9 @@ struct IntroForm<Content: View, HeaderContent: View>: View {
     IntroForm(
         navigationTitle: "General Settings",
         style: .intro,
-        icon: AnyView(Image(nsImage: NSApplication.shared.applicationIconImage)
-            .resizable()
+        icon: AnyView(
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable()
         ),
         title: "General Settings",
         subtitle: "Manage your overall setup and preferences for AeroSpaceBar, " +
@@ -210,8 +212,9 @@ struct IntroForm<Content: View, HeaderContent: View>: View {
     IntroForm(
         navigationTitle: "Some Other Settings",
         style: .compact,
-        icon: AnyView(Image(systemName: "star")
-            .resizable()
+        icon: AnyView(
+            Image(systemName: "star")
+                .resizable()
         ),
         title: "General Settings",
         subtitle: "Manage your overall setup and preferences for AeroSpaceBar, " +
@@ -221,8 +224,9 @@ struct IntroForm<Content: View, HeaderContent: View>: View {
     IntroForm(
         navigationTitle: "Some More Settings",
         style: .compact,
-        icon: AnyView(Image(systemName: "hammer")
-            .resizable()
+        icon: AnyView(
+            Image(systemName: "hammer")
+                .resizable()
         ),
         title: "Non General Settings",
         subtitle: "Manage your overall setup and preferences for AeroSpaceBar, " +

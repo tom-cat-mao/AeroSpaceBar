@@ -40,6 +40,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         /// The display's current Core Graphics identifier.
         let displayID: CGDirectDisplayID
 
+        /// The runtime AppKit screen number used to match AeroSpace workspace metadata.
+        let appKitScreenID: Int
+
         /// Whether the display was the primary display when these panels were created.
         let isPrimary: Bool
 
@@ -57,11 +60,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         ///   - stop: Stops the resources scoped to this display.
         init(
             displayID: CGDirectDisplayID,
+            appKitScreenID: Int,
             isPrimary: Bool,
             viewModel: DisplayMenuBarViewModel,
             stop: @escaping @MainActor () -> Void
         ) {
             self.displayID = displayID
+            self.appKitScreenID = appKitScreenID
             self.isPrimary = isPrimary
             self.viewModel = viewModel
             self.stop = stop
@@ -145,6 +150,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         ])
 
         initializeAllPanels()
+        Task { @MainActor in
+            await dependencyContainer.makeRefreshSpacesUseCase().execute()
+        }
     }
 
     /// Initializes all panels (Release builds or fallback)
@@ -169,16 +177,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
         for display in displays {
             // Primary panels share the groups repository, which follows primary-display changes.
-            if
-                let existing = displayPanels[display.id],
-                existing.displayID != display.displayID || existing.isPrimary != display.isPrimary
-            {
+            if let existing = displayPanels[display.id], panelsNeedRecreation(existing, for: display) {
                 removeDisplayPanels(id: display.id)
             }
             if displayPanels[display.id] == nil {
                 let resources = dependencyContainer.makeDisplayMenuBarViewModel(displayID: display.displayID)
                 displayPanels[display.id] = DisplayPanels(
                     displayID: display.displayID,
+                    appKitScreenID: display.appKitScreenID,
                     isPrimary: display.isPrimary,
                     viewModel: resources.viewModel,
                     stop: resources.stop
@@ -188,6 +194,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
             configurePanels(entry, for: display, primaryWidth: primaryWidth)
         }
+    }
+
+    /// Returns whether saved panels for a display must be rebuilt after identity or geometry changes.
+    /// - Parameters:
+    ///   - entry: The existing panels for the display.
+    ///   - display: The currently connected display.
+    /// - Returns: `true` if the panels must be recreated.
+    private func panelsNeedRecreation(_ entry: DisplayPanels, for display: ConnectedDisplay) -> Bool {
+        entry.displayID != display.displayID ||
+            entry.isPrimary != display.isPrimary ||
+            entry.appKitScreenID != display.appKitScreenID
     }
 
     /// Returns whether a display shows the spaces bar and the Apple Button background.
@@ -222,7 +239,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         }
 
         if showsSpaces {
-            setupSpacesPanel(entry, screenFrame: display.screen.frame)
+            setupSpacesPanel(entry, screenFrame: display.screen.frame, appKitScreenID: display.appKitScreenID)
         } else {
             entry.spacesPanel?.close()
             entry.spacesPanel = nil
@@ -254,7 +271,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     /// - Parameters:
     ///   - entry: The panels of the display.
     ///   - screenFrame: The frame of the display.
-    private func setupSpacesPanel(_ entry: DisplayPanels, screenFrame: CGRect) {
+    ///   - appKitScreenID: The runtime AppKit screen number for workspace filtering.
+    private func setupSpacesPanel(_ entry: DisplayPanels, screenFrame: CGRect, appKitScreenID: Int) {
         let spacesFrame = NSRect(
             x: screenFrame.origin.x,
             y: screenFrame.origin.y,
@@ -262,7 +280,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             height: screenFrame.height
         )
 
-        let spacesView = SpacesView(displayViewModel: entry.viewModel)
+        let spacesView = SpacesView(displayViewModel: entry.viewModel, appKitScreenID: appKitScreenID)
             .environmentObject(dependencyContainer.getSpacesViewModel())
 
         setupPanel(

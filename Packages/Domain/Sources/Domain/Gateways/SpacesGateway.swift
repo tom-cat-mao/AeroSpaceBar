@@ -36,4 +36,7 @@ public protocol SpacesGateway {
     /// Starts AeroSpace if it's not currently running.
     /// - Throws: AppError if starting AeroSpace fails
     func startAeroSpace() async throws
+
+    /// Requests a fresh fetch of spaces data.
+    func refreshSpaces() async
 }

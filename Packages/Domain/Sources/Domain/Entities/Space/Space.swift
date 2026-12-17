@@ -53,6 +53,12 @@ public struct Space: VisualContainer {
     /// Whether the space is currently focused.
     public var isFocused: Bool
 
+    /// The runtime AppKit screen number (1-based `NSScreen.screens` index) hosting this space, if known.
+    public var monitorAppKitScreenID: Int?
+
+    /// Whether this space is the visible workspace on its display.
+    public var isVisible: Bool
+
     /// The windows that belong to this space.
     public var windows: [Window]
 
@@ -71,6 +77,8 @@ public struct Space: VisualContainer {
         case colorProperties = "visual-config"
         case geometricProperties = "geometric-config"
         case effectProperties = "effect-config"
+        case monitorAppKitScreenID = "monitor-appkit-nsscreen-screens-id"
+        case isVisible = "workspace-is-visible"
     }
 
     /// Creates a space with the specified parameters.
@@ -81,16 +89,22 @@ public struct Space: VisualContainer {
     ///   - colorProperties: The color properties for the space container
     ///   - geometricProperties: The geometric properties for the space container
     ///   - effectProperties: The effect properties for the space container
+    ///   - monitorAppKitScreenID: The runtime AppKit screen number hosting the space, if known
+    ///   - isVisible: Whether the space is the visible workspace on its display
     public init(
         id: String,
         isFocused: Bool = false,
         windows: [Window] = [],
         colorProperties: ColorProperties = ConfigurationDefaults.spaceColorProperties,
         geometricProperties: GeometricProperties = ConfigurationDefaults.spaceGeometricProperties,
-        effectProperties: EffectProperties = ConfigurationDefaults.spaceEffectProperties
+        effectProperties: EffectProperties = ConfigurationDefaults.spaceEffectProperties,
+        monitorAppKitScreenID: Int? = nil,
+        isVisible: Bool = false
     ) {
         self.id = id
         self.isFocused = isFocused
+        self.monitorAppKitScreenID = monitorAppKitScreenID
+        self.isVisible = isVisible
         self.windows = windows
         self.colorProperties = colorProperties
         self.geometricProperties = geometricProperties
@@ -113,6 +127,8 @@ public struct Space: VisualContainer {
         effectProperties = try container.decodeIfPresent(
             EffectProperties.self, forKey: .effectProperties
         ) ?? ConfigurationDefaults.spaceEffectProperties
+        monitorAppKitScreenID = try container.decodeIfPresent(Int.self, forKey: .monitorAppKitScreenID)
+        isVisible = try container.decodeIfPresent(Bool.self, forKey: .isVisible) ?? false
         isFocused = false
         windows = []
     }

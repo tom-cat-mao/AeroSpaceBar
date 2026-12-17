@@ -42,6 +42,11 @@ public final class AeroSpaceRepository: SpacesGateway {
     /// The AeroSpace events this app subscribes to.
     private static let subscribedEvents = AeroSpaceEventType.allCases
 
+    /// Format requesting workspace monitor and visibility metadata alongside each workspace name.
+    nonisolated private static let workspaceListFormat =
+        "%{workspace} %{workspace-is-focused} %{workspace-is-visible} " +
+        "%{monitor-id} %{monitor-appkit-nsscreen-screens-id}"
+
     /// The icon cache gateway for loading app icons.
     private let iconCache: IconCacheProtocol
 
@@ -481,6 +486,11 @@ public final class AeroSpaceRepository: SpacesGateway {
             .store(in: &cancellables)
     }
 
+    /// Forces a spaces refresh and emits the resulting state through the spaces publisher.
+    public func refreshSpaces() async {
+        await updateSpacesData()
+    }
+
     /// Updates spaces data and emits via publisher.
     func updateSpacesData() async {
         do {
@@ -699,17 +709,32 @@ public final class AeroSpaceRepository: SpacesGateway {
         return Array(spaceDict.values)
     }
 
-    /// Fetches all spaces from AeroSpace.
+    /// Fetches all spaces from AeroSpace, including monitor and visibility metadata when supported.
+    ///
+    /// Older AeroSpace versions reject the metadata `--format` query. In that case the plain
+    /// workspace listing is used so existing behavior and workspace IDs remain intact.
     /// - Returns: An array of spaces
     /// - Throws: AppError if the operation fails
     nonisolated private func fetchSpaces(executablePath: String) async throws -> [Space] {
         let cli = cliFactory.makeClient(executablePath: executablePath)
-        let data = try await cli.execute(arguments: ["list-workspaces", "--all", "--json"])
 
         do {
+            let data = try await cli.execute(arguments: [
+                "list-workspaces", "--all", "--json", "--format", Self.workspaceListFormat
+            ])
             return try JSONDecoder().decode([Space].self, from: data)
         } catch {
-            throw AppError.decodingError(error.localizedDescription)
+            Logger.warning(
+                "Falling back to legacy workspace listing after metadata query failed",
+                category: Logger.spaces
+            )
+            let data = try await cli.execute(arguments: ["list-workspaces", "--all", "--json"])
+
+            do {
+                return try JSONDecoder().decode([Space].self, from: data)
+            } catch {
+                throw AppError.decodingError(error.localizedDescription)
+            }
         }
     }
 

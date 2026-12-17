@@ -384,7 +384,7 @@ public final class SpacesViewModel: ObservableObject {
         spaces = initialSpaces.filter { space in
             guard !initialHiddenSpaces.contains(space.id) else { return false }
 
-            return initialShowEmptySpaces || !space.windows.isEmpty || space.isFocused
+            return initialShowEmptySpaces || !space.windows.isEmpty || space.isFocused || space.isVisible
         }
 
         menuBarHeight = getMenuBarHeightUseCase.execute().blockingFirst()
@@ -725,6 +725,26 @@ public final class SpacesViewModel: ObservableObject {
         }
     }
 
+    /// Returns the spaces to display on one AppKit screen.
+    ///
+    /// When AeroSpace reports monitor metadata, only workspaces belonging to the screen are
+    /// returned, while hidden and empty-space preferences still apply across the full workspace
+    /// list. If no workspace carries monitor metadata (older AeroSpace versions or fallback
+    /// queries), every screen mirrors the shared filtered list.
+    /// - Parameter screenID: The runtime 1-based AppKit screen number.
+    /// - Returns: The spaces belonging to the screen, or all filtered spaces when unmapped.
+    func spaces(forAppKitScreenID screenID: Int) -> [Space] {
+        guard allSpaces.contains(where: { $0.monitorAppKitScreenID != nil }) else {
+            return spaces
+        }
+
+        return allSpaces.filter { space in
+            guard space.monitorAppKitScreenID == screenID, !hiddenSpaces.contains(space.id) else { return false }
+
+            return showEmptySpaces || !space.windows.isEmpty || space.isFocused || space.isVisible
+        }
+    }
+
     /// The list of all spaces with the Apple Button prepended when enabled in per-space mode.
     ///
     /// Used by SpacesSettingsView for the entities list in per-space mode.
@@ -795,16 +815,16 @@ public final class SpacesViewModel: ObservableObject {
     /// Updates the filtered spaces list based on the showEmptySpaces setting.
     ///
     /// This method filters the allSpaces array based on the showEmptySpaces setting
-    /// and updates the spaces property accordingly. The currently focused space is
-    /// always included even when empty, so navigating to an empty workspace still
-    /// surfaces it in the menu bar.
+    /// and updates the spaces property accordingly. The currently focused and visible
+    /// spaces are always included even when empty, so an active empty workspace still
+    /// surfaces in the menu bar.
     private func updateFilteredSpaces() {
         spaces = allSpaces.filter { space in
             // Always exclude hidden spaces
             guard !hiddenSpaces.contains(space.id) else { return false }
 
             // Apply showEmptySpaces filter
-            return showEmptySpaces || !space.windows.isEmpty || space.isFocused
+            return showEmptySpaces || !space.windows.isEmpty || space.isFocused || space.isVisible
         }
     }
 }

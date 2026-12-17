@@ -99,10 +99,12 @@ struct SpaceView: View {
         }
     }
 
-    /// Computed property for focus state to avoid repeated calculations.
-    /// - Returns: True if any window in the space is focused or the space itself is focused
-    private var isFocused: Bool {
-        space.windows.contains(where: \.isFocused) || space.isFocused
+    /// Whether the space should be highlighted as the active workspace on its display.
+    ///
+    /// Visible workspaces are highlighted independently on every display, while the focused
+    /// state keeps the previous behavior for data sources without visibility metadata.
+    var isHighlighted: Bool {
+        space.isVisible || space.isFocused || space.windows.contains(where: \.isFocused)
     }
 
     /// Computed property for minimum height to match spaces with windows.
@@ -159,7 +161,7 @@ struct SpaceView: View {
         }
         .frame(height: spaceHeight)
         .spaceFocusState(
-            isFocused,
+            isHighlighted,
             colorProperties: currentColorProperties,
             geometricProperties: currentGeometricProperties,
             effectProperties: currentEffectProperties,

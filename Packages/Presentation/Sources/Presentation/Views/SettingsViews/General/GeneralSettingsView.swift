@@ -50,8 +50,9 @@ struct GeneralSettingsView: View {
         IntroForm(
             navigationTitle: navigationOption.name,
             style: .intro,
-            icon: AnyView(Image(nsImage: NSApplication.shared.applicationIconImage)
-                .resizable()
+            icon: AnyView(
+                Image(nsImage: NSApplication.shared.applicationIconImage)
+                    .resizable()
             ),
             title: navigationOption.name,
             subtitle: navigationOption.description
@@ -126,8 +127,9 @@ struct GeneralSettingsView: View {
 
             Section {
                 HStack {
-                    Image(systemName: viewModel
-                        .screenCapturePermissionGranted ? "checkmark.circle.fill" : "xmark.circle.fill"
+                    Image(
+                        systemName: viewModel
+                            .screenCapturePermissionGranted ? "checkmark.circle.fill" : "xmark.circle.fill"
                     )
                     .foregroundColor(viewModel.screenCapturePermissionGranted ? .green : .red)
                     .tag("general-permissions-status-icon")
