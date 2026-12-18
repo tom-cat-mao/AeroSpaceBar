@@ -211,6 +211,7 @@ UPDATE_APPCAST="$TMP_ROOT/update-appcast.xml"
 cp "$PROJECT_ROOT/appcast.xml" "$UPDATE_APPCAST"
 assert_ok "update-appcast signs and updates an existing feed" \
     env PATH="$MOCK_BIN:$PATH" SIGN_UPDATE="$MOCK_BIN/sign_update" SPARKLE_PRIVATE_KEY="dummykey" bash "$SCRIPT_DIR/update-appcast.sh" "1.1.1" "20" "$DUMMY_ZIP" "$UPDATE_APPCAST"
+assert_ok "updated appcast passes strict verification" bash "$SCRIPT_DIR/verify-appcast.sh" "$UPDATE_APPCAST"
 assert_ok "update-appcast removes its backup file" test ! -e "$UPDATE_APPCAST.backup"
 
 echo "=== 6. update-cask.sh bootstraps an empty tap ==="

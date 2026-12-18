@@ -110,7 +110,7 @@ echo ""
 
 # Check 3: Items present
 echo -e "${BLUE}3. Checking release items...${NC}"
-ITEM_COUNT=$(xmllint --xpath "count(//item)" "$APPCAST_PATH" 2>/dev/null || echo "0")
+ITEM_COUNT=$(xmllint --xpath "count(//*[local-name()='item'])" "$APPCAST_PATH" 2>/dev/null || echo "0")
 if [ "$ITEM_COUNT" -gt 0 ]; then
     echo -e "${GREEN}✓ Found $ITEM_COUNT release item(s)${NC}"
 elif [ "$ALLOW_EMPTY" = true ]; then
@@ -126,10 +126,10 @@ echo ""
 # Check 4: Validate each item
 echo -e "${BLUE}4. Validating release items...${NC}"
 for ((i=1; i<=$ITEM_COUNT; i++)); do
-    VERSION=$(xmllint --xpath "//item[$i]/sparkle:shortVersionString/text()" "$APPCAST_PATH" 2>/dev/null || echo "")
-    BUILD=$(xmllint --xpath "//item[$i]/sparkle:version/text()" "$APPCAST_PATH" 2>/dev/null || echo "")
-    URL=$(xmllint --xpath "//item[$i]/enclosure/@url" "$APPCAST_PATH" 2>/dev/null | sed 's/url="//;s/"$//' || echo "")
-    SIGNATURE=$(xmllint --xpath "//item[$i]/enclosure/@sparkle:edSignature" "$APPCAST_PATH" 2>/dev/null | sed 's/.*edSignature="//;s/"$//' || echo "")
+    VERSION=$(xmllint --xpath "//*[local-name()='item'][$i]/*[local-name()='shortVersionString']/text()" "$APPCAST_PATH" 2>/dev/null || echo "")
+    BUILD=$(xmllint --xpath "//*[local-name()='item'][$i]/*[local-name()='version']/text()" "$APPCAST_PATH" 2>/dev/null || echo "")
+    URL=$(xmllint --xpath "//*[local-name()='item'][$i]/*[local-name()='enclosure']/@url" "$APPCAST_PATH" 2>/dev/null | sed 's/url="//;s/"$//' || echo "")
+    SIGNATURE=$(xmllint --xpath "//*[local-name()='item'][$i]/*[local-name()='enclosure']/@*[local-name()='edSignature']" "$APPCAST_PATH" 2>/dev/null | sed 's/.*edSignature="//;s/"$//' || echo "")
 
     echo -e "   ${BLUE}Item $i:${NC} Version $VERSION (Build $BUILD)"
 
