@@ -17,10 +17,10 @@ concurrency:
 jobs:
   build:
     name: Build macOS app
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       TEST_BUNDLE_ID: com.rdrkr.AeroSpaceBar.CI
       TEST_APP_NAME: AeroSpaceBar CI
 
