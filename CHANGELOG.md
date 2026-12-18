@@ -44,6 +44,148 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 
 
+
+## [1.1.2] - 2026-12-18
+
+### Added
+
+- bootstrap cask in empty homebrew-tap on release
+- show workspaces per display and highlight visible workspace
+- order workspace window icons clockwise
+- show groups on selected displays and read status items from the active menu bar
+- migrate to AeroSpace event subscription API
+- added optional hidden spaces
+- cover empty-space and last-window-closed edge cases
+- added foreground group tint effect
+- added a customizable quick hide keybind trigger
+- added apple button background option
+- added lemon-squeezy integration
+- added software update
+- added optional screen sharing permission handling
+- added theme selection mode
+- added toml config file instead of UserDefaults
+- added per space visual configurable properties
+- added app licensing
+- added groups appearance gloabl and spaces modes
+- added menu bar groups widget
+- added option to show empty spaces
+- added hide functionality to match system menu bar hidden state
+- added hide spaces with global keybind
+- added appearance settings
+
+### Changed
+
+- cover unsigned appcasts and clarify release modes
+- migrate distribution, Sparkle feed, and release chain to tom-cat-mao fork
+- bump version to 1.1.1
+- share groups visibility checks and slide groups up when hidden
+- bump version to 1.1.0
+- bump version to 1.0.3
+- bump version to 1.0.2
+- bump version to 1.0.1
+- bump version to 1.0.0-beta.15
+- drop stale 1.0.0 appcast entry ahead of rebuild
+- bump version to 1.0.0
+- bump version to 1.0.0-beta.13
+- updated README.md badges
+- bump version to 1.0.0-beta.12
+- bump version to 1.0.0-beta.11
+- bump version to 1.0.0-beta.10
+- bump version to 1.0.0-beta.9
+- bump version to 1.0.0-beta.8
+- bump version to 1.0.0-beta.7
+- bump version to 1.0.0-beta.6
+- bump version to 1.0.0-beta.5
+- open source transition - single repo, disable paywall
+- updated to xcode 26.3
+- bump version to 1.0.0-beta.4
+- bump version to 1.0.0-beta.3
+- bump version to 1.0.0-beta.2
+- add comprehensive test infrastructure and implementation
+- removed license api key related logic
+- license related types and clean code
+- cleaned up IntoForm construction
+- scrollable functionality from LazyVStackList
+- replace DispatchQueue usage with modern Tasks
+- consolidated group, window, and space logic
+- changed project structure for better dependency management
+- added confirmation promp to reset all settings
+- code cleanup and re-org of presentation layer
+- organized domain use cases
+- improved presentation according to swiftui best practices
+
+### Fixed
+
+- retry transient Sparkle dependency downloads
+- validate Sparkle fields without namespace prefixes
+- resolve Sparkle tools before CI release preflight
+- make CI release self-use ad-hoc
+- finalize display test structure and empty tap initialization
+- keep display test fixtures formatter-stable
+- stabilize display tests and isolate Sparkle signing tests
+- share CI git identity with nested tap repository
+- make tap releases CI-safe and appcast publication atomic
+- harden release chain preflight, signing, appcast, and regression tests
+- finalize per-display styling and fork Sparkle identity
+- treat fullscreen Spaces as a hidden menu bar on displays with a camera housing
+- hide groups and backgrounds when the menu bar is hidden
+- draw the Apple button on every display selected for spaces
+- show the empty display selection hint as the Show Spaces On subtitle
+- tile macOS 27 status item frames so group sizes match their buttons
+- restore menu bar groups on macOS 27 via Accessibility status item detection
+- push release tag with a PAT to satisfy repository rules
+- derive release build number from released tags
+- report expired signing certificates in release workflow
+- detect Developer ID certificate when signing releases
+- resolve Xcode icon and package dependency warnings
+- break retain cycles in ViewModel and repository subscriptions
+- restore menu bar click-through for Apple button and file menus
+- align SpacesContainerView leading edge with wallpaper background
+- animations not applied when apps updated
+- incorrect groups hide condition
+- replace ForEach group views with animated Canvas to fix vertical positioning bug
+- homebrew tap missing permissions
+- homebrew tap version update
+- resolved settings layout issues with scrolling
+- incorrect group indexing handling
+
+### Performance
+
+- replaced timer-based focus monitoring to apple event event
+
+### Documentation
+
+- record configured tap publishing credentials
+- prefer CI releases over local uploads
+
+### Other
+
+- ci :: require macOS 26 for Icon Composer assets
+- ci :: use Xcode 26.2 on macos-15 runners
+- ci :: use macos-15 runners for build and release
+- Update appcast for v1.1.1
+- style :: apply SwiftFormat and SwiftLint autofixes
+- Update appcast for v1.1.0
+- Give CI apps a separate identity for privacy permissions
+- Expose spaces view initializer for display-scoped state
+- Add multi-monitor spaces and a downloadable CI test build
+- Update appcast for v1.0.3
+- Update appcast for v1.0.2
+- Update appcast for v1.0.1
+- Update appcast for v1.0.0-beta.15
+- revert :: restore default token for release checkout
+- Update appcast for v1.0.0
+- Update appcast for v1.0.0-beta.13
+- Update appcast for v1.0.0-beta.12
+- Update appcast for v1.0.0-beta.11
+- Update appcast for v1.0.0-beta.10
+- Update appcast for v1.0.0-beta.9
+- Update appcast for v1.0.0-beta.8
+- Update appcast for v1.0.0-beta.7
+- Update appcast for v1.0.0-beta.6
+- Update appcast for v1.0.0-beta.5
+
+
 ## [1.1.1] - 2026-11-16
 
 ### Changed
