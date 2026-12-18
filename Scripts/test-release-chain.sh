@@ -40,8 +40,16 @@ assert_fail() {
 echo "=== 1. Static checks ==="
 assert_ok "Info.plist plutil" plutil -lint "$PROJECT_ROOT/AeroSpaceBar/Info.plist"
 assert_ok "appcast.xml xmllint" xmllint --noout "$PROJECT_ROOT/appcast.xml"
-assert_ok "verify-appcast --allow-empty passes on empty appcast" bash "$SCRIPT_DIR/verify-appcast.sh" --allow-empty "$PROJECT_ROOT/appcast.xml"
-assert_fail "verify-appcast fails without --allow-empty on empty appcast" bash "$SCRIPT_DIR/verify-appcast.sh" "$PROJECT_ROOT/appcast.xml"
+EMPTY_APPCAST="$TMP_ROOT/empty-appcast.xml"
+cat > "$EMPTY_APPCAST" << 'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel><title>AeroSpaceBar Changelog</title></channel>
+</rss>
+EOF
+assert_ok "verify-appcast --allow-empty passes on empty appcast" bash "$SCRIPT_DIR/verify-appcast.sh" --allow-empty "$EMPTY_APPCAST"
+assert_fail "verify-appcast fails without --allow-empty on empty appcast" bash "$SCRIPT_DIR/verify-appcast.sh" "$EMPTY_APPCAST"
+assert_ok "repository appcast passes strict verification" bash "$SCRIPT_DIR/verify-appcast.sh" "$PROJECT_ROOT/appcast.xml"
 assert_ok "release.yaml valid YAML" ruby -ryaml -e 'YAML.load_file(ARGV[0])' "$PROJECT_ROOT/.github/workflows/release.yaml"
 assert_ok "build and release use the Icon Composer-compatible macOS 26 runner pool" bash -c "grep -q 'runs-on: macos-26' '$PROJECT_ROOT/.github/workflows/build.yaml' && grep -q 'runs-on: macos-26' '$PROJECT_ROOT/.github/workflows/release.yaml'"
 assert_ok "build and release use the validated Xcode 26.3 tools" bash -c "grep -q 'Xcode_26.3.app' '$PROJECT_ROOT/.github/workflows/build.yaml' && grep -q 'Xcode_26.3.app' '$PROJECT_ROOT/.github/workflows/release.yaml'"

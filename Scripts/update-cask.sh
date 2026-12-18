@@ -96,8 +96,8 @@ cask "aerospacebar" do
 
   app "AeroSpaceBar.app"
 
-  postflight do
-    system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{appdir}/AeroSpaceBar.app"]
+  postflight_steps do
+    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/AeroSpaceBar.app"]
   end
 
   zap trash: [
