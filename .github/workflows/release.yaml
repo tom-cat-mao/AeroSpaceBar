@@ -24,7 +24,7 @@ jobs:
   release:
     name: Create Release
     if: github.ref == 'refs/heads/develop'
-    runs-on: macos-26
+    runs-on: macos-15
     permissions:
       contents: write
 
